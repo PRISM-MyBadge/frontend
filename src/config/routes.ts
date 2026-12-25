@@ -1,18 +1,24 @@
 export const routes = {
+  home: "/",
+
   platform: {
     login: "/platform/login",
     dashboard: "/platform/dashboard",
     companies: "/platform/companies",
-    settings: "/platform/settings",
+    company: (companyId: string) => `/platform/companies/${companyId}`,
   },
 
   company: {
     login: "/company/login",
+    register: "/company/register",
     dashboard: "/company/dashboard",
     employees: "/company/employees",
+    newEmployee: "/company/employees/new",
+    employee: (employeeId: string) => `/company/employees/${employeeId}`,
+    editEmployee: (employeeId: string) =>
+      `/company/employees/${employeeId}/edit`,
     idCards: "/company/id-cards",
-    verification: "/company/verification",
-    settings: "/company/settings",
+    idCard: (idCardId: string) => `/company/id-cards/${idCardId}`,
   },
 
   public: {
