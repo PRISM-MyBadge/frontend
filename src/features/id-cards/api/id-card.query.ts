@@ -1,0 +1,1 @@
+export const idCardKeys={all:["id-cards"]as const,lists:()=>[...idCardKeys.all,"list"]as const,list:(filters:object)=>[...idCardKeys.lists(),filters]as const,detail:(id:string)=>[...idCardKeys.all,"detail",id]as const};

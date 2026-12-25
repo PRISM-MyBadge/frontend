@@ -41,15 +41,15 @@ export function Field({
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const normalized = status.toLowerCase();
-  const tone =
-    normalized.includes("active") || normalized.includes("verified") || normalized.includes("clear")
-      ? "success"
-      : normalized.includes("pending")
-        ? "pending"
-        : normalized.includes("reject") || normalized.includes("revoked") || normalized.includes("inactive") || normalized.includes("suspended")
-          ? "danger"
-          : "neutral";
+  const statusTokens = new Set(status.toUpperCase().split(/[^A-Z0-9]+/));
+  const includesAny = (values: string[]) => values.some((value) => statusTokens.has(value));
+  const tone = includesAny(["INACTIVE", "REJECTED", "REVOKED", "SUSPENDED", "FLAGGED", "EXPIRED", "INVALID", "FAILED", "BLOCKED"])
+    ? "danger"
+    : includesAny(["PENDING"])
+      ? "pending"
+      : includesAny(["ACTIVE", "VERIFIED", "CLEAR", "APPROVED", "ISSUED", "SUCCESS"])
+        ? "success"
+        : "neutral";
   return <span className={`status status-${tone}`}>{status.replaceAll("_", " ")}</span>;
 }
 
@@ -94,4 +94,3 @@ export function EmptyState({
     </div>
   );
 }
-
