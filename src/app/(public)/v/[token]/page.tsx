@@ -1,45 +1,157 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { verifyIdCard } from "@/lib/api/public";
-import type { VerificationResponse } from "@/types/api";
+import { useVerification } from "@/features/verification/hooks/use-verification";
+import { ErrorState, LoadingState } from "@/components/ui/feedback";
+import Image from "next/image";
 
 export default function VerificationPage() {
   const params = useParams<{ token: string }>();
-  const [result, setResult] = useState<VerificationResponse | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    verifyIdCard(params.token).then(setResult).catch((err: Error) => setError(err.message));
-  }, [params.token]);
+  const verification = useVerification(params.token);
+  if (verification.isLoading)
+    return (
+      <main className="verification-page">
+        <section className="verification-card">
+          <LoadingState label="Checking identity card..." />
+        </section>
+      </main>
+    );
+  if (verification.isError)
+    return (
+      <main className="verification-page">
+        <section className="verification-card">
+          <ErrorState
+            message={
+              (verification.error as { message?: string })?.message ??
+              "Verification could not be completed."
+            }
+            onRetry={() => void verification.refetch()}
+          />
+        </section>
+      </main>
+    );
+  const result = verification.data;
+  if (!result) return null;
+  const kind = result.result;
+  const title =
+    kind === "VERIFIED"
+      ? "Identity verified"
+      : kind === "EMPLOYEE_INACTIVE"
+        ? "Employee inactive"
+        : kind === "INVALID_ID_CARD"
+          ? "Card no longer valid"
+          : "Invalid verification link";
 
-  if (!result && !error) return <main className="verification-page"><div className="verification-card"><div className="spinner" /><p>Checking identity card...</p></div></main>;
-  const kind = result?.result ?? "INVALID_ID";
-  const title = kind === "VERIFIED" ? "Identity verified" : kind === "EMPLOYEE_INACTIVE" ? "Employee inactive" : kind === "INVALID_ID_CARD" ? "Card no longer valid" : "Invalid verification link";
-  const description = kind === "VERIFIED" ? "This employee identity card is active and the employee is currently active." : kind === "EMPLOYEE_INACTIVE" ? "The card exists, but the employee record is currently inactive." : kind === "INVALID_ID_CARD" ? "This card has been revoked or is no longer valid." : "This verification link is invalid or could not be matched.";
-  const tone = kind === "VERIFIED" ? "verified" : kind === "EMPLOYEE_INACTIVE" ? "warning" : "invalid";
-  const employee = result && "employee" in result ? result.employee : null;
-  const company = result && "company" in result ? result.company : null;
-  const card = result && "card" in result ? result.card : null;
-
+  const tone =
+    kind === "VERIFIED"
+      ? "verified"
+      : kind === "EMPLOYEE_INACTIVE"
+        ? "inactive"
+        : "invalid";
+  const statusLabel =
+    kind === "VERIFIED"
+      ? "ACTIVE"
+      : kind === "EMPLOYEE_INACTIVE"
+        ? "INACTIVE"
+        : "INVALID";
+  const employee = "employee" in result ? result.employee : null;
+  const company = "company" in result ? result.company : null;
+  const card = "card" in result ? result.card : null;
   return (
     <main className={`verification-page verification-${tone}`}>
       <section className="verification-card">
-        <header className="verification-brand"><span className="brand-mark">P</span><strong>PRISM</strong><small>Identity verification</small></header>
-        {error ? <div className="verification-state"><div className="verification-icon">!</div><h1>Verification unavailable</h1><p>{error}</p></div> : (
-          <div className="verification-state">
-            <div className="verification-icon">{kind === "VERIFIED" ? "✓" : "!"}</div>
-            <p className="eyebrow">{kind === "VERIFIED" ? "Verified" : "Status"}</p>
-            <h1>{title}</h1>
-            <p className="verification-description">{description}</p>
-            {company ? <div className="verification-company">{company.logoUrl ? <img src={company.logoUrl} alt="" /> : <span>{company.name.slice(0, 2).toUpperCase()}</span>}<strong>{company.name}</strong></div> : null}
-            {employee ? <dl className="verification-details">
-              {employee.photoUrl ? <dt><img src={employee.photoUrl} alt={employee.fullName} /></dt> : null}
-              <dt>Name</dt><dd>{employee.fullName}</dd><dt>Employee ID</dt><dd>{employee.employeeId}</dd><dt>Department</dt><dd>{employee.department}</dd><dt>Designation</dt><dd>{employee.designation}</dd>
-              {card ? <><dt>Issue date</dt><dd>{new Date(card.issueDate).toLocaleDateString()}</dd></> : null}
-            </dl> : null}
+        <header className="verification-brand">
+          <Image src="/logo.png" alt="PRISM" width={42} height={42} />
+          <span className="verification-brand-name">
+            <strong>PRISM</strong>
+            <small>Identity Verification</small>
+          </span>
+          <span
+            className={`verification-status-pill verification-status-${tone}`}
+          >
+            <i />
+            {statusLabel}
+          </span>
+        </header>
+        <div className="verification-state">
+          {employee ? (
+            <div className="verification-identity">
+              {employee.photoUrl ? (
+                <Image
+                  className="verification-photo"
+                  src={
+                    employee.photoUrl.startsWith("http")
+                      ? employee.photoUrl
+                      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}${employee.photoUrl}`
+                  }
+                  alt={`${employee.fullName} ID photo`}
+                  width={106}
+                  height={126}
+                  unoptimized
+                />
+              ) : (
+                <div
+                  className="verification-photo verification-photo-fallback"
+                  aria-hidden="true"
+                >
+                  {employee.fullName
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((part) => part[0])
+                    .join("")
+                    .toUpperCase()}
+                </div>
+              )}
+              <h1>{employee.fullName}</h1>
+              <p className="verification-employee-id">
+                ID {employee.employeeId}
+              </p>
+            </div>
+          ) : (
+            <h1 className="verification-result-title">{title}</h1>
+          )}
+          <div className="verification-result">
+            <span className="verification-icon">
+              {kind === "VERIFIED" ? "✓" : "!"}
+            </span>
+            <span>
+              <strong>{title}</strong>
+              <small>{statusLabel} CARD STATUS</small>
+            </span>
           </div>
-        )}
+          {company ? (
+            <div className="verification-company">
+              {company.logoUrl ? (
+                <Image
+                  src={company.logoUrl}
+                  alt=""
+                  width={38}
+                  height={38}
+                  unoptimized
+                />
+              ) : (
+                <span>{company.name.slice(0, 2).toUpperCase()}</span>
+              )}
+              <strong>{company.name}</strong>
+            </div>
+          ) : null}
+          {employee ? (
+            <dl className="verification-details">
+              <dt>Employee ID</dt>
+              <dd>{employee.employeeId}</dd>
+              <dt>Department</dt>
+              <dd>{employee.department}</dd>
+              <dt>Designation</dt>
+              <dd>{employee.designation}</dd>
+              {card ? (
+                <>
+                  <dt>Issued</dt>
+                  <dd>{new Date(card.issueDate).toLocaleDateString()}</dd>
+                </>
+              ) : null}
+            </dl>
+          ) : null}
+        </div>
         <footer className="verification-footer">Powered by MyBadge</footer>
       </section>
     </main>

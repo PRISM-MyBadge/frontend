@@ -3,19 +3,34 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { apiFetch } from "@/lib/api/client";
-import { clearAuthTokens, getAccessToken, getRefreshToken } from "@/lib/auth/storage";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Building2,
+  ChevronDown,
+  Command,
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Users,
+  X,
+} from "lucide-react";
+import { getAccessToken } from "@/lib/auth/storage";
 import type { AuthRealm } from "@/lib/auth/storage";
+import { useLogout } from "@/features/auth/hooks/use-logout";
+import { dispatchAppRefresh } from "@/hooks/use-app-refresh";
+import { PullToRefresh } from "@/components/ui/pull-to-refresh";
+import Image from "next/image";
 
 const companyLinks = [
-  ["Overview", "/company/dashboard"],
-  ["Employees", "/company/employees"],
-  ["ID cards", "/company/id-cards"],
+  { label: "Overview", href: "/company/dashboard", icon: LayoutDashboard },
+  { label: "Employees", href: "/company/employees", icon: Users },
+  { label: "ID cards", href: "/company/id-cards", icon: CreditCard },
 ];
 
 const platformLinks = [
-  ["Overview", "/platform/dashboard"],
-  ["Companies", "/platform/dashboard"],
+  { label: "Overview", href: "/platform/dashboard", icon: LayoutDashboard },
+  { label: "Companies", href: "/platform/dashboard", icon: Building2 },
 ];
 
 export function AppShell({
@@ -31,10 +46,22 @@ export function AppShell({
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const logout = useLogout(realm);
+
+  async function refreshApp() {
+    const appRefreshTasks = dispatchAppRefresh();
+    await Promise.all([
+      queryClient.refetchQueries({ type: "active" }),
+      ...appRefreshTasks,
+    ]);
+  }
 
   useEffect(() => {
     if (!getAccessToken(realm)) {
-      router.replace(realm === "company" ? "/company/login" : "/platform/login");
+      router.replace(
+        realm === "company" ? "/company/login" : "/platform/login",
+      );
       return;
     }
     const timer = window.setTimeout(() => setReady(true), 0);
@@ -42,51 +69,145 @@ export function AppShell({
   }, [realm, router]);
 
   const links = realm === "company" ? companyLinks : platformLinks;
+  const initials = title
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
-  async function logout() {
-    const refreshToken = getRefreshToken(realm);
-    if (refreshToken) {
-      await apiFetch("/auth/" + realm + "/logout", {
-        method: "POST",
-        body: JSON.stringify({ refreshToken }),
-      }, realm).catch(() => undefined);
-    }
-    clearAuthTokens(realm);
-    router.replace(realm === "company" ? "/company/login" : "/platform/login");
-  }
-
-  if (!ready) return <main className="loading-screen"><div className="spinner" /></main>;
+  if (!ready)
+    return (
+      <main className="loading-screen">
+        <div className="spinner" />
+      </main>
+    );
 
   return (
     <div className="app-shell">
+      {menuOpen ? (
+        <button
+          className="sidebar-backdrop"
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
-          <span className="brand-mark">P</span>
-          <span>PRISM</span>
+          <Link
+            className="brand-lockup"
+            href={
+              realm === "company" ? "/company/dashboard" : "/platform/dashboard"
+            }
+            onClick={() => setMenuOpen(false)}
+          >
+            <Image
+              src="/logo.png"
+              alt="Company login illustration"
+              width={80}
+              height={80}
+            />
+            <span className="brand-word">PRISM</span>
+          </Link>
+          <button
+            className="sidebar-close"
+            type="button"
+            aria-label="Close navigation"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X size={18} />
+          </button>
         </div>
+        <div className="workspace-switcher">
+          <span className="workspace-symbol">
+            {realm === "company" ? (
+              <Building2 size={16} />
+            ) : (
+              <Command size={16} />
+            )}
+          </span>
+          <span className="workspace-copy">
+            <small>WORKSPACE</small>
+            <strong>
+              {realm === "company" ? "Organization" : "Platform admin"}
+            </strong>
+          </span>
+          <ChevronDown size={15} />
+        </div>
+        <span className="nav-section-label">WORKSPACE</span>
         <nav className="side-nav" aria-label="Primary navigation">
-          {links.map(([label, href]) => (
+          {links.map(({ label, href, icon: Icon }) => (
             <Link
               key={label}
               href={href}
-              className={pathname === href || (href !== "/company/dashboard" && href !== "/platform/dashboard" && pathname.startsWith(href)) ? "active" : ""}
+              className={
+                pathname === href ||
+                pathname.startsWith(`${href}/`) ||
+                (realm === "platform" &&
+                  label === "Companies" &&
+                  pathname.startsWith("/platform/companies"))
+                  ? "active"
+                  : ""
+              }
               onClick={() => setMenuOpen(false)}
             >
-              {label}
+              <Icon size={18} strokeWidth={1.8} />
+              <span>{label}</span>
             </Link>
           ))}
         </nav>
-        <button className="sidebar-user" type="button" onClick={logout}>
-          <span className="avatar">P</span>
-          <span><strong>{title}</strong><small>Sign out</small></span>
-        </button>
+        <div className="sidebar-bottom">
+          <div className="sidebar-trust">
+            <span className="trust-dot" />
+            <span>
+              <strong>Workspace secured</strong>
+              <small>Session protected</small>
+            </span>
+          </div>
+          <button
+            className="sidebar-user"
+            type="button"
+            onClick={() => logout.mutate()}
+            disabled={logout.isPending}
+          >
+            <span className="avatar">{initials || "P"}</span>
+            <span className="user-copy">
+              <strong>{title}</strong>
+              <small>{logout.isPending ? "Signing out…" : "Account"}</small>
+            </span>
+            <LogOut size={16} />
+          </button>
+        </div>
       </aside>
       <div className="main-column">
         <header className="topbar">
-          <button className="menu-button" type="button" aria-label="Open menu" onClick={() => setMenuOpen((value) => !value)}>Menu</button>
-          <span className="topbar-context">{realm === "company" ? "Company workspace" : "Platform administration"}</span>
+          <button
+            className="menu-button"
+            type="button"
+            aria-label="Open menu"
+            onClick={() => setMenuOpen((value) => !value)}
+          >
+            <Menu size={19} />
+          </button>
+          <div className="topbar-crumb">
+            <span>PRISM</span>
+            <span className="crumb-slash">/</span>
+            <strong>
+              {realm === "company" ? "Workspace" : "Administration"}
+            </strong>
+          </div>
+          <div className="topbar-right">
+            <span className="topbar-secure">
+              <span className="trust-dot" />
+              Secure workspace
+            </span>
+            <span className="topbar-avatar">{initials || "P"}</span>
+          </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          <PullToRefresh onRefresh={refreshApp}>{children}</PullToRefresh>
+        </main>
       </div>
     </div>
   );

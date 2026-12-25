@@ -1,39 +1,302 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import { AppShell } from "@/components/layout/app-shell";
-import { EmptyState, Input, PageHeader, StatusBadge } from "@/components/ui/primitives";
-import { apiFetch } from "@/lib/api/client";
-import type { Employee, IdCardListItem, Paginated } from "@/types/api";
+import {
+  EmptyState,
+  Input,
+  PageHeader,
+  StatusBadge,
+} from "@/components/ui/primitives";
+import { Pagination } from "@/components/data-display/pagination";
+import { ErrorState, Skeleton } from "@/components/ui/feedback";
+import { useIdCards } from "@/features/id-cards/hooks/use-id-cards";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { getEmployees } from "@/features/employees/api/employee.api";
+import type { Employee } from "@/features/employees/schemas/employee.interface";
+import { useCreateIdCard } from "@/features/id-cards/hooks/use-create-id-card";
+import { useAppRefresh } from "@/hooks/use-app-refresh";
 
-export default function IdCardsPage() {
- const router=useRouter();
-  const [rows,setRows]=useState<Paginated<IdCardListItem>|null>(null);
-  const [employees,setEmployees]=useState<Employee[]>([]);
-  const [search,setSearch]=useState(""); const [status,setStatus]=useState(""); const [employeeId,setEmployeeId]=useState("");
-  const [page,setPage]=useState(1); const [error,setError]=useState("");
-  async function load(nextPage=page){
-    setError(""); const params=new URLSearchParams({page:String(nextPage),limit:"10"}); if(search)params.set("search",search);if(status)params.set("status",status);if(employeeId)params.set("employeeId",employeeId);
-    try{setRows(await apiFetch<Paginated<IdCardListItem>>(`/id-cards?${params}`))}
-    catch(err){setError((err as {message?:string})?.message ?? "ID cards could not be loaded.");}
+function IdCardsContent() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [search, setSearch] = useState(params.get("search") ?? "");
+  const [status, setStatus] = useState<"" | "ACTIVE" | "REVOKED">(
+    (params.get("status") as "" | "ACTIVE" | "REVOKED") || "",
+  );
+  const [employeeId, setEmployeeId] = useState(params.get("employeeId") ?? "");
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [issueEmployeeId, setIssueEmployeeId] = useState("");
+  const createCard = useCreateIdCard();
+  const debouncedSearch = useDebouncedValue(search);
+  const page = Math.max(1, Number(params.get("page") ?? 1) || 1);
+  const limit = Number(params.get("limit") ?? 10);
+  const cards = useIdCards({
+    page,
+    limit,
+    search: debouncedSearch || undefined,
+    status: status || undefined,
+    employeeId: employeeId || undefined,
+  });
+  async function loadEmployees() {
+    try {
+      const result = await getEmployees({ page: 1, limit: 100 });
+      setEmployees(result.data);
+    } catch {
+      setEmployees([]);
+    }
   }
-  useEffect(()=>{
-    const timer=window.setTimeout(()=>{void load(1);apiFetch<Paginated<Employee>>("/employees?page=1&limit=100").then((data)=>setEmployees(data.data)).catch(()=>setEmployees([]))},0);
-    return ()=>window.clearTimeout(timer);
-  },[]);
-  return <AppShell realm="company" title="ID cards"><PageHeader eyebrow="Identity" title="ID cards" description="Issue, review and manage employee identity cards." action={<Link className="btn btn-primary" href="#issue">Issue card</Link>} />
-    {error?<div className="alert alert-error">{error}</div>:null}
-    <section className="card"><div className="toolbar"><Input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search employee or department" onKeyDown={(e)=>e.key==="Enter"&&load(1)}/><select className="field" value={status} onChange={(e)=>setStatus(e.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="REVOKED">Revoked</option></select><select className="field" value={employeeId} onChange={(e)=>setEmployeeId(e.target.value)}><option value="">All employees</option>{employees.map((employee)=><option key={employee.id} value={employee.id}>{employee.fullName}</option>)}</select><button className="btn btn-secondary" type="button" onClick={()=>load(1)}>Search</button></div>
-      {rows?.data.length?<><div className="table-wrap"><table className="data-table"><thead><tr><th>Employee</th><th>Issued</th><th>Status</th><th></th></tr></thead><tbody>{rows.data.map((card)=><tr key={card.id}><td><span className="table-primary">{card.employee.fullName}</span><span className="table-secondary">{card.employee.employeeId}</span></td><td>{new Date(card.issueDate).toLocaleDateString()}</td><td><StatusBadge status={card.status}/></td><td><Link className="btn btn-secondary" href={`/company/id-cards/${card.id}`}>Open</Link></td></tr>)}</tbody></table></div><div className="pagination"><span>{rows.meta.total} cards</span><div className="pagination-actions"><button className="btn btn-secondary" disabled={page<=1} onClick={()=>{setPage(page-1);load(page-1)}}>Previous</button><button className="btn btn-secondary" disabled={page>=rows.meta.totalPages} onClick={()=>{setPage(page+1);load(page+1)}}>Next</button></div></div></>:<EmptyState title="No ID cards found" description="Issue a card only for an active employee with no existing active card."/>}
-    </section>
-    <section id="issue" className="card" style={{marginTop:16}}><div className="card-header"><h2>Issue a new card</h2></div><div className="card-body"><IssueCard employees={employees} onIssued={(id)=>{setEmployeeId("");load(1);router.push(`/company/id-cards/${id}`)}}/></div></section>
-  </AppShell>
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadEmployees(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  useAppRefresh(loadEmployees);
+  useEffect(() => {
+    if (debouncedSearch !== params.get("search"))
+      updateUrl({ search: debouncedSearch });
+  }, [debouncedSearch]);
+  function updateUrl(next: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: "" | "ACTIVE" | "REVOKED";
+    employeeId?: string;
+  }) {
+    const nextParams = new URLSearchParams(params.toString());
+    if (next.page !== undefined) nextParams.set("page", String(next.page));
+    else if (
+      next.search !== undefined ||
+      next.status !== undefined ||
+      next.employeeId !== undefined
+    )
+      nextParams.set("page", "1");
+    if (next.limit !== undefined) nextParams.set("limit", String(next.limit));
+    if (next.search !== undefined) {
+      if (next.search) nextParams.set("search", next.search);
+      else nextParams.delete("search");
+    }
+    if (next.status !== undefined) {
+      if (next.status) nextParams.set("status", next.status);
+      else nextParams.delete("status");
+    }
+    if (next.employeeId !== undefined) {
+      if (next.employeeId) nextParams.set("employeeId", next.employeeId);
+      else nextParams.delete("employeeId");
+    }
+    router.replace(`/company/id-cards?${nextParams.toString()}`);
+  }
+  return (
+    <AppShell realm="company" title="ID cards">
+      <PageHeader
+        eyebrow="Identity"
+        title="ID cards"
+        description="Issue, review and manage employee identity cards."
+        action={
+          <a className="btn btn-primary" href="#issue">
+            Issue card
+          </a>
+        }
+      />
+      <section className="card">
+        <div className="toolbar">
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search employee or department"
+          />
+          {search ? (
+            <button
+              className="btn btn-secondary"
+              type="button"
+              onClick={() => {
+                setSearch("");
+                updateUrl({ search: "" });
+              }}
+            >
+              Clear
+            </button>
+          ) : null}
+          <select
+            className="field"
+            value={status}
+            onChange={(event) => {
+              const value = event.target.value as "" | "ACTIVE" | "REVOKED";
+              setStatus(value);
+              updateUrl({ status: value });
+            }}
+          >
+            <option value="">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="REVOKED">Revoked</option>
+          </select>
+          <select
+            className="field"
+            value={employeeId}
+            onChange={(event) => {
+              setEmployeeId(event.target.value);
+              updateUrl({ employeeId: event.target.value });
+            }}
+          >
+            <option value="">All employees</option>
+            {employees.map((employee) => (
+              <option key={employee.id} value={employee.id}>
+                {employee.fullName}
+              </option>
+            ))}
+          </select>
+        </div>
+        {cards.isLoading ? (
+          <Skeleton rows={6} />
+        ) : cards.isError ? (
+          <ErrorState
+            message={
+              (cards.error as { message?: string })?.message ??
+              "ID cards could not be loaded."
+            }
+            onRetry={() => void cards.refetch()}
+          />
+        ) : cards.data?.data.length ? (
+          <>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Issued</th>
+                    <th>Status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cards.data.data.map((card) => (
+                    <tr
+                      key={card.id}
+                      className="clickable-row"
+                      tabIndex={0}
+                      role="link"
+                      aria-label={`Open ID card for ${card.employee.fullName}`}
+                      onClick={() =>
+                        router.push(`/company/id-cards/${card.id}`)
+                      }
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === "Enter" &&
+                          event.target === event.currentTarget
+                        )
+                          router.push(`/company/id-cards/${card.id}`);
+                      }}
+                    >
+                      <td data-label="Employee">
+                        <span className="table-primary">
+                          {card.employee.fullName}
+                        </span>
+                        <span className="table-secondary">
+                          {card.employee.employeeId}
+                        </span>
+                      </td>
+                      <td data-label="Issued">
+                        {new Date(card.issueDate).toLocaleDateString()}
+                      </td>
+                      <td data-label="Status">
+                        <StatusBadge status={card.status} />
+                      </td>
+                      <td>
+                        <Link
+                          className="btn btn-secondary"
+                          href={`/company/id-cards/${card.id}`}
+                        >
+                          Open
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination
+              page={page}
+              pageSize={limit}
+              total={cards.data.meta.total}
+              totalPages={cards.data.meta.totalPages}
+              loading={cards.isFetching}
+              onPageChange={(next) => updateUrl({ page: next })}
+              onPageSizeChange={(size) => updateUrl({ limit: size, page: 1 })}
+            />
+          </>
+        ) : (
+          <EmptyState
+            title="No ID cards found"
+            description="Issue a card only for an active employee with no existing active card."
+          />
+        )}
+      </section>
+      <section id="issue" className="card" style={{ marginTop: 16 }}>
+        <div className="card-header">
+          <h2>Issue a new card</h2>
+        </div>
+        <div className="card-body">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr auto",
+              gap: 10,
+              alignItems: "end",
+            }}
+          >
+            <label className="field-group">
+              <span className="field-label">Active employee</span>
+              <select
+                className="field"
+                value={issueEmployeeId}
+                onChange={(event) => setIssueEmployeeId(event.target.value)}
+              >
+                <option value="">Select employee</option>
+                {employees
+                  .filter((employee) => employee.status === "ACTIVE")
+                  .map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.fullName} - {employee.employeeId}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={!issueEmployeeId || createCard.isPending}
+              onClick={() =>
+                createCard.mutate(issueEmployeeId, {
+                  onSuccess: (card) =>
+                    router.push(`/company/id-cards/${card.id}`),
+                  onError: (error) =>
+                    toast.error(
+                      (error as { message?: string })?.message ??
+                        "Card could not be issued.",
+                    ),
+                })
+              }
+            >
+              {createCard.isPending ? "Issuing..." : "Issue card"}
+            </button>
+          </div>
+        </div>
+      </section>
+    </AppShell>
+  );
 }
-
-function IssueCard({employees,onIssued}:{employees:Employee[];onIssued:(id:string)=>void}){
- const [employeeId,setEmployeeId]=useState("");const [error,setError]=useState("");const [loading,setLoading]=useState(false);
- async function issue(){if(!employeeId)return;setLoading(true);setError("");try{const card=await apiFetch<{id:string}>("/id-cards",{method:"POST",body:JSON.stringify({employeeId})});onIssued(card.id)}catch(err){setError((err as {message?:string})?.message ?? "Card could not be issued.")}finally{setLoading(false)}}
- return <div style={{display:"grid",gridTemplateColumns:"1fr auto",gap:10,alignItems:"end"}}>{error?<div className="alert alert-error" style={{gridColumn:"1/-1",margin:0}}>{error}</div>:null}<label className="field-group"><span className="field-label">Active employee</span><select className="field" value={employeeId} onChange={(e)=>setEmployeeId(e.target.value)}><option value="">Select employee</option>{employees.filter((e)=>e.status==="ACTIVE").map((employee)=><option key={employee.id} value={employee.id}>{employee.fullName} — {employee.employeeId}</option>)}</select></label><button className="btn btn-primary" type="button" onClick={issue} disabled={loading||!employeeId}>{loading?"Issuing...":"Issue card"}</button></div>
+export default function IdCardsPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="loading-screen">
+          <div className="spinner" />
+        </main>
+      }
+    >
+      <IdCardsContent />
+    </Suspense>
+  );
 }
