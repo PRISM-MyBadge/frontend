@@ -1,13 +1,26 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white">
-      <div className="text-center">
-        <h1 className="text-3xl font-semibold tracking-tight">Prism</h1>
-
-        <p className="mt-2 text-sm text-neutral-500">
-          Secure identity verification, powered by MyBadge.
-        </p>
-      </div>
+    <main className="auth-page">
+      <section className="auth-aside">
+        <div className="brand"><span className="brand-mark">P</span><span>PRISM</span></div>
+        <div>
+          <h2>Reliable employee identity, from issuance to verification.</h2>
+          <p>Manage your organization&apos;s employee cards and provide a clear, trusted verification result.</p>
+        </div>
+      </section>
+      <section className="auth-main">
+        <div className="auth-card">
+          <p className="eyebrow">Welcome to Prism</p>
+          <h1>Choose your workspace</h1>
+          <p>Continue to the interface for your role.</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            <Link className="btn btn-primary" href="/company/login">Company workspace</Link>
+            <Link className="btn btn-secondary" href="/platform/login">Platform administration</Link>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }
