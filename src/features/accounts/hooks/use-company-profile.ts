@@ -30,7 +30,10 @@ export function useUpdateCompanyLogo() {
   return useMutation({
     mutationFn: updateCompanyLogo,
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: accountKeys.companyProfile });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: accountKeys.companyProfile }),
+        client.invalidateQueries({ queryKey: ["company-me"] }),
+      ]);
     },
   });
 }

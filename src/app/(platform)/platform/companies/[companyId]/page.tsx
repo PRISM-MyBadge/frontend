@@ -266,36 +266,16 @@ export default function PlatformCompanyDetailPage() {
         danger={action === "reject" || action === "suspend"}
         onCancel={() => setAction(null)}
         onConfirm={perform}
-      />
-      {action ? (
-        <div
-          style={{
-            position: "fixed",
-            zIndex: 51,
-            bottom: 28,
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: "min(400px,calc(100% - 40px))",
-          }}
-        >
-          <label
-            className="field-group"
-            style={{
-              background: "#fff",
-              padding: 12,
-              border: "1px solid var(--line)",
-              borderRadius: 8,
-            }}
-          >
-            <span className="field-label">Administrative note (optional)</span>
-            <Textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={500}
-            />
-          </label>
-        </div>
-      ) : null}
+      >
+        <label className="field-group">
+          <span className="field-label">Administrative note (optional)</span>
+          <Textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+          />
+        </label>
+      </ConfirmDialog>
     </AppShell>
   );
 }

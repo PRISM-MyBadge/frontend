@@ -9,6 +9,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { apiFetch } from "@/lib/api/client";
 import type { EmployeeDetail, EmployeeIdCardSummary } from "@/types/api";
 import { useAppRefresh } from "@/hooks/use-app-refresh";
+import { Avatar } from "@/components/ui/avatar";
+import { getApiAssetUrl } from "@/lib/api/assets";
 
 export default function EmployeeDetailPage() {
   const params = useParams<{ id: string }>();
@@ -145,32 +147,17 @@ export default function EmployeeDetailPage() {
               className="card-body"
               style={{ display: "flex", alignItems: "center", gap: 16 }}
             >
-              {employee.photoUrl ? (
-                <img
-                  src={
-                    employee.photoUrl.startsWith("http")
-                      ? employee.photoUrl
-                      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}${employee.photoUrl}`
-                  }
-                  alt=""
-                  style={{
-                    width: 80,
-                    height: 80,
-                    objectFit: "cover",
-                    borderRadius: 8,
-                  }}
-                />
-              ) : (
-                <div className="empty-mark">
-                  {employee.fullName.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <Avatar
+                name={employee.fullName}
+                src={getApiAssetUrl(employee.photoUrl)}
+                size={80}
+                onPhotoSelected={setPhoto}
+                uploadLabel={`Choose photo for ${employee.fullName}`}
+              />
               <div>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-                />
+                <p className="field-hint">
+                  {photo ? photo.name : "JPG, PNG, or WebP"}
+                </p>
                 <div style={{ marginTop: 8 }}>
                   <Button
                     variant="secondary"

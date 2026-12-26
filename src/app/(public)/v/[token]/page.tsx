@@ -1,13 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useVerification } from "@/features/verification/hooks/use-verification";
 import { ErrorState, LoadingState } from "@/components/ui/feedback";
 import Image from "next/image";
+import { getApiAssetUrl } from "@/lib/api/assets";
 
 export default function VerificationPage() {
   const params = useParams<{ token: string }>();
   const verification = useVerification(params.token);
+  const [failedCompanyLogoUrl, setFailedCompanyLogoUrl] = useState("");
   if (verification.isLoading)
     return (
       <main className="verification-page">
@@ -56,6 +59,7 @@ export default function VerificationPage() {
         : "INVALID";
   const employee = "employee" in result ? result.employee : null;
   const company = "company" in result ? result.company : null;
+  const companyLogoUrl = getApiAssetUrl(company?.logoUrl);
   const card = "card" in result ? result.card : null;
   return (
     <main className={`verification-page verification-${tone}`}>
@@ -121,13 +125,15 @@ export default function VerificationPage() {
           </div>
           {company ? (
             <div className="verification-company">
-              {company.logoUrl ? (
+              {companyLogoUrl &&
+              failedCompanyLogoUrl !== companyLogoUrl ? (
                 <Image
-                  src={company.logoUrl}
+                  src={companyLogoUrl}
                   alt=""
                   width={38}
                   height={38}
                   unoptimized
+                  onError={() => setFailedCompanyLogoUrl(companyLogoUrl)}
                 />
               ) : (
                 <span>{company.name.slice(0, 2).toUpperCase()}</span>

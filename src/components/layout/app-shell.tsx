@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
-  ChevronDown,
   Command,
   CreditCard,
   LayoutDashboard,
@@ -26,19 +25,28 @@ import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
 import { getCompanyMe } from "@/features/auth/api/auth.api";
+import { getPlatformProfile } from "@/features/accounts/api/account.api";
+import { accountKeys } from "@/features/accounts/api/account.query";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Avatar } from "@/components/ui/avatar";
 
 const companyLinks = [
   { label: "Overview", href: "/company/dashboard", icon: LayoutDashboard },
   { label: "Employees", href: "/company/employees", icon: Users },
   { label: "ID cards", href: "/company/id-cards", icon: CreditCard },
-  { label: "User management", href: "/company/users", icon: UserCog, ownersOnly: true },
+  {
+    label: "User management",
+    href: "/company/users",
+    icon: UserCog,
+    ownersOnly: true,
+  },
   { label: "Company settings", href: "/company/settings", icon: Settings },
   { label: "My profile", href: "/company/profile", icon: UserCircle },
 ];
 
 const platformLinks = [
   { label: "Overview", href: "/platform/dashboard", icon: LayoutDashboard },
-  { label: "Companies", href: "/platform/dashboard", icon: Building2 },
+  { label: "Companies", href: "/platform/companies", icon: Building2 },
   { label: "Platform profile", href: "/platform/profile", icon: UserCircle },
 ];
 
@@ -55,6 +63,8 @@ export function AppShell({
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const queryClient = useQueryClient();
   const logout = useLogout(realm);
   const companyMe = useQuery({
@@ -62,6 +72,11 @@ export function AppShell({
     queryFn: getCompanyMe,
     enabled: realm === "company",
     staleTime: 60_000,
+  });
+  const platformProfile = useQuery({
+    queryKey: accountKeys.platformProfile,
+    queryFn: getPlatformProfile,
+    enabled: realm === "platform",
   });
 
   async function refreshApp() {
@@ -83,10 +98,35 @@ export function AppShell({
     return () => window.clearTimeout(timer);
   }, [realm, router]);
 
-  const links = realm === "company"
-    ? companyLinks.filter((link) => !("ownersOnly" in link) || companyMe.data?.role === "OWNER")
-    : platformLinks;
-  const initials = title
+  useEffect(() => {
+    function closeMenus(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setProfileMenuOpen(false);
+      setMenuOpen(false);
+      setConfirmLogout(false);
+    }
+    window.addEventListener("keydown", closeMenus);
+    return () => window.removeEventListener("keydown", closeMenus);
+  }, []);
+
+  const links =
+    realm === "company"
+      ? companyLinks.filter(
+          (link) => !("ownersOnly" in link) || companyMe.data?.role === "OWNER",
+        )
+      : platformLinks;
+  const activeLink = [...links]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((link) => pathname === link.href || pathname.startsWith(`${link.href}/`));
+  const homeHref = realm === "company" ? "/company/dashboard" : "/platform/dashboard";
+  const account = realm === "company" ? companyMe.data : platformProfile.data;
+  const accountName = account?.name ?? title;
+  const accountEmail = account?.email ?? "";
+  const workspaceName =
+    realm === "company"
+      ? (companyMe.data?.company.name ?? "Organization")
+      : "Platform admin";
+  const initials = accountName
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0])
@@ -146,11 +186,8 @@ export function AppShell({
           </span>
           <span className="workspace-copy">
             <small>WORKSPACE</small>
-            <strong>
-              {realm === "company" ? "Organization" : "Platform admin"}
-            </strong>
+            <strong>{workspaceName}</strong>
           </span>
-          <ChevronDown size={15} />
         </div>
         <span className="nav-section-label">WORKSPACE</span>
         <nav className="side-nav" aria-label="Primary navigation">
@@ -175,23 +212,15 @@ export function AppShell({
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-trust">
-            <span className="trust-dot" />
-            <span>
-              <strong>Workspace secured</strong>
-              <small>Session protected</small>
-            </span>
-          </div>
           <button
             className="sidebar-user"
             type="button"
-            onClick={() => logout.mutate()}
+            onClick={() => setConfirmLogout(true)}
             disabled={logout.isPending}
           >
-            <span className="avatar">{initials || "P"}</span>
+            <Avatar name={accountName || initials || "P"} className="avatar" size={36} />
             <span className="user-copy">
-              <strong>{title}</strong>
-              <small>{logout.isPending ? "Signing out…" : "Account"}</small>
+              <strong>{accountName}</strong>
             </span>
             <LogOut size={16} />
           </button>
@@ -208,24 +237,76 @@ export function AppShell({
             <Menu size={19} />
           </button>
           <div className="topbar-crumb">
-            <span>PRISM</span>
+            <Link href={homeHref}>
+              {realm === "company" ? workspaceName : "PRISM"}
+            </Link>
             <span className="crumb-slash">/</span>
-            <strong>
-              {realm === "company" ? "Workspace" : "Administration"}
-            </strong>
+            <Link href={activeLink?.href ?? homeHref}>
+              {activeLink?.label ??
+                (realm === "company" ? "Workspace" : "Administration")}
+            </Link>
           </div>
           <div className="topbar-right">
-            <span className="topbar-secure">
-              <span className="trust-dot" />
-              Secure workspace
-            </span>
-            <span className="topbar-avatar">{initials || "P"}</span>
+            <span className="topbar-secure">{accountName}</span>
+            <div className="profile-menu-wrap">
+              <button
+                className="topbar-avatar"
+                type="button"
+                aria-label="Open account menu"
+                aria-expanded={profileMenuOpen}
+                onClick={() => setProfileMenuOpen((open) => !open)}
+              >
+                <Avatar
+                  name={accountName || initials || "P"}
+                  size={32}
+                  className="topbar-avatar-content"
+                />
+              </button>
+              {profileMenuOpen ? (
+                <div className="profile-menu">
+                  <div className="profile-menu-identity">
+                    <strong>{accountName}</strong>
+                    {accountEmail ? <small>{accountEmail}</small> : null}
+                  </div>
+                  <Link
+                    href={
+                      realm === "company"
+                        ? "/company/profile"
+                        : "/platform/profile"
+                    }
+                    onClick={() => setProfileMenuOpen(false)}
+                  >
+                    <UserCircle size={16} />
+                    My profile
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setConfirmLogout(true);
+                    }}
+                  >
+                    <LogOut size={16} />
+                    Sign out
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
         </header>
         <main className="content">
           <PullToRefresh onRefresh={refreshApp}>{children}</PullToRefresh>
         </main>
       </div>
+      <ConfirmDialog
+        open={confirmLogout}
+        title="Sign out?"
+        description="You will need to sign in again to access this workspace."
+        confirmLabel={logout.isPending ? "Signing out…" : "Sign out"}
+        danger
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => logout.mutate()}
+      />
     </div>
   );
 }
