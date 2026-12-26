@@ -12,6 +12,7 @@ import {
   type CompanyRegistrationInput,
 } from "@/features/companies/schemas/registration.schema";
 import { apiFetch } from "@/lib/api/client";
+import { toast } from "react-toastify";
 
 const emptyRegistration: CompanyRegistrationInput = {
   name: "",
@@ -51,8 +52,14 @@ export default function CompanyRegisterPage() {
       );
       form.reset(emptyRegistration);
       setSuccess(true);
+      toast.success("Company registration submitted.");
     } catch (err) {
       setError(
+        err instanceof Error
+          ? err.message
+          : "Registration could not be completed.",
+      );
+      toast.error(
         err instanceof Error
           ? err.message
           : "Registration could not be completed.",

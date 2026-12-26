@@ -135,7 +135,7 @@ export default function CompanyDashboardPage() {
           </Link>
         </div>
       ) : null}
-      <section className="metric-grid" aria-label="Summary">
+      <section className="metric-grid-4" aria-label="Summary">
         <div className="metric">
           <span className="metric-icon">
             <Users size={18} />

@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
-import { EmptyState, PageHeader, StatusBadge } from "@/components/ui/primitives";
+import {
+  EmptyState,
+  PageHeader,
+  StatusBadge,
+} from "@/components/ui/primitives";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { usePlatformCompanies } from "@/features/platform/hooks/use-platform-companies";
 
@@ -16,9 +20,13 @@ export default function PlatformDashboardPage() {
         eyebrow="Platform administration"
         title="Overview"
         description="A summary of organizations using PRISM."
-        action={<Link className="btn btn-primary" href="/platform/companies">Manage companies</Link>}
+        action={
+          <Link className="btn btn-primary" href="/platform/companies">
+            Manage companies
+          </Link>
+        }
       />
-      <section className="metric-grid">
+      <section className="metric-grid-4">
         <div className="metric">
           <span>Total companies</span>
           <strong>{companies.length}</strong>
@@ -48,7 +56,9 @@ export default function PlatformDashboardPage() {
             <h2>Pending registrations</h2>
             <p className="card-subtitle">Organizations awaiting review</p>
           </div>
-          <Link className="btn btn-secondary" href="/platform/companies">View all companies</Link>
+          <Link className="btn btn-secondary" href="/platform/companies">
+            View all companies
+          </Link>
         </div>
         {companiesQuery.isLoading ? (
           <Skeleton rows={4} />
@@ -74,7 +84,12 @@ export default function PlatformDashboardPage() {
                 {pending.slice(0, 5).map((company) => (
                   <tr key={company.id}>
                     <td data-label="Organization">
-                      <Link className="table-primary" href={`/platform/companies/${company.id}`}>{company.name}</Link>
+                      <Link
+                        className="table-primary"
+                        href={`/platform/companies/${company.id}`}
+                      >
+                        {company.name}
+                      </Link>
                       <span className="table-secondary">{company.slug}</span>
                     </td>
                     <td data-label="Status">

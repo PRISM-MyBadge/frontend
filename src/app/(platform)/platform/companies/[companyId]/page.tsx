@@ -2,27 +2,44 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { AppShell } from "@/components/layout/app-shell";
 import {
   Button,
+  Field,
+  Input,
   PageHeader,
   StatusBadge,
   Textarea,
 } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { apiFetch } from "@/lib/api/client";
 import type { PlatformCompanyDetail } from "@/types/api";
 import { useAppRefresh } from "@/hooks/use-app-refresh";
+import {
+  companyProfileUpdateSchema,
+  type CompanyProfileUpdateInput,
+} from "@/features/accounts/schemas/account.schema";
+import { Check, Pencil, X } from "lucide-react";
+import { toast } from "react-toastify";
 
 export default function PlatformCompanyDetailPage() {
   const params = useParams<{ companyId: string }>();
   const [company, setCompany] = useState<PlatformCompanyDetail | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [action, setAction] = useState<"approve" | "reject" | "suspend" | null>(
-    null,
-  );
+  const [loading, setLoading] = useState(true);
+  const [pendingAction, setPendingAction] = useState(false);
+  const [action, setAction] = useState<
+    "approve" | "reject" | "suspend" | "restore" | null
+  >(null);
+  const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
+  const form = useForm<CompanyProfileUpdateInput>({
+    resolver: zodResolver(companyProfileUpdateSchema),
+    defaultValues: { name: "", email: "", phone: "", website: "" },
+  });
   const load = useCallback(async () => {
     try {
       setCompany(
@@ -37,8 +54,19 @@ export default function PlatformCompanyDetailPage() {
         (err as { message?: string })?.message ??
           "Company could not be loaded.",
       );
+    } finally {
+      setLoading(false);
     }
   }, [params.companyId]);
+  useEffect(() => {
+    if (!company) return;
+    form.reset({
+      name: company.name,
+      email: company.email ?? "",
+      phone: company.phone ?? "",
+      website: company.website ?? "",
+    });
+  }, [company, form]);
   useAppRefresh(load);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -49,7 +77,7 @@ export default function PlatformCompanyDetailPage() {
   async function perform() {
     if (!action) return;
     setError("");
-    setSuccess("");
+    setPendingAction(true);
     try {
       if (action === "approve" || action === "reject")
         await apiFetch(
@@ -63,7 +91,7 @@ export default function PlatformCompanyDetailPage() {
           },
           "platform",
         );
-      else
+      else if (action === "suspend")
         await apiFetch(
           `/platform/companies/${params.companyId}/suspend`,
           {
@@ -72,24 +100,77 @@ export default function PlatformCompanyDetailPage() {
           },
           "platform",
         );
+      else
+        await apiFetch(
+          `/platform/companies/${params.companyId}/restore`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ note: note || undefined }),
+          },
+          "platform",
+        );
       setAction(null);
       setNote("");
-      setSuccess(
+      toast.success(
         action === "approve"
           ? "Company approved successfully."
           : action === "reject"
             ? "Company rejected successfully."
-            : "Company suspended successfully.",
+            : action === "suspend"
+              ? "Company suspended successfully."
+              : "Company restored successfully.",
       );
       await load();
     } catch (err) {
-      setError(
+      toast.error(
         (err as { message?: string })?.message ??
           "The operation could not be completed.",
       );
       setAction(null);
+    } finally {
+      setPendingAction(false);
     }
   }
+
+  async function saveCompanyDetails(values: CompanyProfileUpdateInput) {
+    setError("");
+    try {
+      await apiFetch(
+        `/platform/companies/${params.companyId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            name: values.name,
+            email: values.email || null,
+            phone: values.phone || null,
+            website: values.website || null,
+          }),
+        },
+        "platform",
+      );
+      setEditing(false);
+      toast.success("Company details updated.");
+      await load();
+    } catch (err) {
+      toast.error(
+        (err as { message?: string })?.message ??
+          "Company details could not be updated.",
+      );
+    }
+  }
+
+  function cancelCompanyEdit() {
+    if (company) {
+      form.reset({
+        name: company.name,
+        email: company.email ?? "",
+        phone: company.phone ?? "",
+        website: company.website ?? "",
+      });
+    }
+    setEditing(false);
+  }
+
   return (
     <AppShell realm="platform" title="Companies">
       <PageHeader
@@ -98,45 +179,127 @@ export default function PlatformCompanyDetailPage() {
         description={company ? company.slug : "Loading company"}
         action={company ? <StatusBadge status={company.status} /> : undefined}
       />
-      {error ? <div className="alert alert-error">{error}</div> : null}
-      {success ? <div className="alert alert-success">{success}</div> : null}
+      {error && company ? <div className="alert alert-error">{error}</div> : null}
+      {loading && !company ? (
+        <section className="card">
+          <Skeleton rows={6} />
+        </section>
+      ) : null}
+      {!loading && error && !company ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : null}
       {company ? (
         <div style={{ display: "grid", gap: 16 }}>
           <section className="card">
             <div className="card-header">
-              <h2>Organization details</h2>
-              <StatusBadge status={company.screeningStatus} />
-            </div>
-            <div className="card-body">
-              <div className="form-grid">
-                <div>
-                  <span className="table-secondary">Email</span>
-                  <strong>{company.email || "—"}</strong>
-                </div>
-                <div>
-                  <span className="table-secondary">Phone</span>
-                  <strong>{company.phone || "—"}</strong>
-                </div>
-                <div>
-                  <span className="table-secondary">Website</span>
-                  {company.website ? (
-                    <a className="table-primary" href={company.website}>
-                      {company.website}
-                    </a>
-                  ) : (
-                    <strong>—</strong>
-                  )}
-                </div>
-                <div>
-                  <span className="table-secondary">Registered</span>
-                  <strong>
-                    {new Date(company.createdAt).toLocaleDateString()}
-                  </strong>
-                </div>
+              <div>
+                <h2>Organization details</h2>
+                <p className="card-subtitle">Company contact details</p>
+              </div>
+              <div className="table-actions">
+                <StatusBadge status={company.screeningStatus} />
+                {!editing ? (
+                  <Button variant="secondary" onClick={() => setEditing(true)}>
+                    <Pencil size={14} /> Edit details
+                  </Button>
+                ) : null}
               </div>
             </div>
+            {editing ? (
+              <form
+                className="card-body"
+                onSubmit={form.handleSubmit(saveCompanyDetails)}
+              >
+                <div className="form-grid">
+                  <Field
+                    label="Company name"
+                    error={form.formState.errors.name?.message}
+                  >
+                    <Input {...form.register("name")} />
+                  </Field>
+                  <Field
+                    label="Contact email"
+                    error={form.formState.errors.email?.message}
+                  >
+                    <Input type="email" {...form.register("email")} />
+                  </Field>
+                  <Field
+                    label="Phone number"
+                    error={form.formState.errors.phone?.message}
+                  >
+                    <Input type="tel" {...form.register("phone")} />
+                  </Field>
+                  <Field
+                    label="Website"
+                    error={form.formState.errors.website?.message}
+                  >
+                    <Input
+                      type="url"
+                      placeholder="https://"
+                      {...form.register("website")}
+                    />
+                  </Field>
+                  <Field label="Workspace slug">
+                    <Input value={company.slug} disabled readOnly />
+                  </Field>
+                  <Field label="Registered">
+                    <Input
+                      value={new Date(company.createdAt).toLocaleDateString()}
+                      disabled
+                      readOnly
+                    />
+                  </Field>
+                </div>
+                <div className="form-actions">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={cancelCompanyEdit}
+                  >
+                    <X size={15} /> Cancel
+                  </Button>
+                  <Button type="submit" disabled={form.formState.isSubmitting}>
+                    <Check size={15} />{" "}
+                    {form.formState.isSubmitting ? "Saving…" : "Save changes"}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <div className="card-body">
+                <div className="form-grid">
+                  <div>
+                    <span className="table-secondary">Email</span>
+                    <strong>{company.email || "—"}</strong>
+                  </div>
+                  <div>
+                    <span className="table-secondary">Phone</span>
+                    <strong>{company.phone || "—"}</strong>
+                  </div>
+                  <div>
+                    <span className="table-secondary">Website</span>
+                    {company.website ? (
+                      <a
+                        className="table-primary"
+                        href={company.website}
+                        aria-label={`Visit ${company.name} website`}
+                      >
+                        {company.website}
+                      </a>
+                    ) : (
+                      <strong>—</strong>
+                    )}
+                  </div>
+                  <div>
+                    <span className="table-secondary">Registered</span>
+                    <strong>
+                      {new Date(company.createdAt).toLocaleDateString()}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
-          <section className="metric-grid">
+          <section className="metric-grid-3">
             <div className="metric">
               <span>Employees</span>
               <strong>{company._count.employees}</strong>
@@ -182,7 +345,9 @@ export default function PlatformCompanyDetailPage() {
                 </Button>
               ) : null}
               {company.status === "SUSPENDED" ? (
-                <span className="status status-danger">Suspended</span>
+                <Button type="button" onClick={() => setAction("restore")}>
+                  Restore company
+                </Button>
               ) : null}
             </div>
           </section>
@@ -253,17 +418,24 @@ export default function PlatformCompanyDetailPage() {
             ? "Approve company?"
             : action === "reject"
               ? "Reject company?"
-              : "Suspend company?"
+              : action === "suspend"
+                ? "Suspend company?"
+                : "Restore company?"
         }
         description="This administrative action changes the organization status and may affect company access."
         confirmLabel={
-          action === "approve"
-            ? "Approve"
-            : action === "reject"
-              ? "Reject"
-              : "Suspend"
+          pendingAction
+            ? "Saving…"
+            : action === "approve"
+              ? "Approve"
+              : action === "reject"
+                ? "Reject"
+                : action === "suspend"
+                  ? "Suspend"
+                  : "Restore"
         }
         danger={action === "reject" || action === "suspend"}
+        pending={pendingAction}
         onCancel={() => setAction(null)}
         onConfirm={perform}
       >

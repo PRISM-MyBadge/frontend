@@ -17,6 +17,7 @@ import {
   type ResetPasswordInput,
 } from "../schemas/account.schema";
 import type { AuthRealm } from "@/lib/auth/storage";
+import { toast } from "react-toastify";
 
 export function ForgotPasswordPageContent({ realm }: { realm: AuthRealm }) {
   const [submitted, setSubmitted] = useState(false);
@@ -31,8 +32,14 @@ export function ForgotPasswordPageContent({ realm }: { realm: AuthRealm }) {
     onSuccess: () => {
       reset({ email: "" });
       setSubmitted(true);
+      toast.info(
+        "If an account exists, PRISM will attempt to send reset instructions.",
+      );
     },
-    onError: (failure: Error) => setError(failure.message),
+    onError: (failure: Error) => {
+      setError(failure.message);
+      toast.error(failure.message);
+    },
   });
 
   return (
@@ -74,8 +81,12 @@ export function ResetPasswordPageContent({ realm }: { realm: AuthRealm }) {
     onSuccess: () => {
       reset({ newPassword: "", confirmPassword: "" });
       setCompleted(true);
+      toast.success("Password reset successfully. Sign in with your new password.");
     },
-    onError: (failure: Error) => setError(failure.message),
+    onError: (failure: Error) => {
+      setError(failure.message);
+      toast.error(failure.message);
+    },
   });
 
   return (

@@ -55,6 +55,19 @@ export function getCompanyProfile() {
   return apiFetchSchema("/company/profile", companyProfileSchema);
 }
 
+export function updateOwnCompanyProfile(name: string) {
+  return apiFetch("/company-users/me", {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function sendCompanyUserPasswordReset(id: string) {
+  return apiFetch(`/company-users/${id}/password-reset`, {
+    method: "POST",
+  });
+}
+
 export function updateCompanyProfile(payload: CompanyProfileUpdateInput) {
   return apiFetchSchema("/company/profile", updatedCompanyProfileSchema, {
     method: "PATCH",

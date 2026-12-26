@@ -74,7 +74,7 @@ export async function apiFetch<T>(
       response.status,
       Array.isArray(payload?.message)
         ? payload.message.join(", ")
-        : payload?.message ?? "The request could not be completed.",
+        : (payload?.message ?? "The request could not be completed."),
     );
   }
 

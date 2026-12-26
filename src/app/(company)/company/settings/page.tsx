@@ -34,6 +34,7 @@ export default function CompanySettingsPage() {
   const [fileError, setFileError] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [failedLogoUrl, setFailedLogoUrl] = useState("");
+  const [activeTab, setActiveTab] = useState<"profile" | "branding">("profile");
   const form = useForm<CompanyProfileUpdateInput>({
     resolver: zodResolver(companyProfileUpdateSchema),
     defaultValues: { name: "", email: "", phone: "", website: "" },
@@ -103,6 +104,30 @@ export default function CompanySettingsPage() {
         title="Company settings"
         description="Manage your organization’s profile and visual identity."
       />
+      <div className="profile-tabs" role="tablist" aria-label="Company settings sections">
+        <button
+          id="company-settings-profile-tab"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "profile"}
+          aria-controls="company-settings-profile-panel"
+          className={activeTab === "profile" ? "profile-tab active" : "profile-tab"}
+          onClick={() => setActiveTab("profile")}
+        >
+          Profile
+        </button>
+        <button
+          id="company-settings-branding-tab"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "branding"}
+          aria-controls="company-settings-branding-panel"
+          className={activeTab === "branding" ? "profile-tab active" : "profile-tab"}
+          onClick={() => setActiveTab("branding")}
+        >
+          Branding
+        </button>
+      </div>
       {profile.isLoading ? (
         <Skeleton rows={5} />
       ) : profile.isError ? (
@@ -112,7 +137,13 @@ export default function CompanySettingsPage() {
         />
       ) : profile.data ? (
         <div className="settings-grid">
-          <section className="card">
+          {activeTab === "profile" ? (
+          <section
+            className="card"
+            id="company-settings-profile-panel"
+            role="tabpanel"
+            aria-labelledby="company-settings-profile-tab"
+          >
             <div className="card-header">
               <div>
                 <h2>Company profile</h2>
@@ -190,7 +221,13 @@ export default function CompanySettingsPage() {
               )}
             </form>
           </section>
-          <section className="card">
+          ) : (
+          <section
+            className="card"
+            id="company-settings-branding-panel"
+            role="tabpanel"
+            aria-labelledby="company-settings-branding-tab"
+          >
             <div className="card-header">
               <div>
                 <h2>Company logo</h2>
@@ -255,6 +292,7 @@ export default function CompanySettingsPage() {
               )}
             </div>
           </section>
+          )}
         </div>
       ) : null}
     </AppShell>

@@ -14,6 +14,7 @@ import { useCompanyUsers } from "@/features/accounts/hooks/use-company-users";
 import {
   changeCompanyUserStatus,
   createCompanyUser,
+  sendCompanyUserPasswordReset,
   updateCompanyUser,
 } from "@/features/accounts/api/account.api";
 import {
@@ -27,7 +28,7 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getCompanyMe } from "@/features/auth/api/auth.api";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, UserRoundPlus } from "lucide-react";
+import { KeyRound, Pencil, Plus, UserRoundPlus } from "lucide-react";
 
 type EditingUser = CompanyUser | null;
 
@@ -39,6 +40,7 @@ export default function CompanyUsersPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<EditingUser>(null);
   const [statusTarget, setStatusTarget] = useState<CompanyUser | null>(null);
+  const [resetTarget, setResetTarget] = useState<CompanyUser | null>(null);
   const search = useDebouncedValue(searchInput, 250);
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ["company-me"], queryFn: getCompanyMe });
@@ -94,6 +96,14 @@ export default function CompanyUsersPage() {
     },
     onError: (error: Error) => toast.error(error.message),
   });
+  const sendResetLink = useMutation({
+    mutationFn: sendCompanyUserPasswordReset,
+    onSuccess: () => {
+      toast.success("Password reset email sent.");
+      setResetTarget(null);
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const response = usersQuery.data;
   const users = response?.data ?? [];
@@ -138,6 +148,7 @@ export default function CompanyUsersPage() {
                       <td data-label="Added">{new Date(user.createdAt).toLocaleDateString()}</td>
                       {isOwner ? <td data-label="Actions"><div className="table-actions">
                         {user.role !== "OWNER" ? <Button variant="secondary" onClick={() => setEditing(user)} aria-label={`Edit ${user.name}`}><Pencil size={14} /> Edit</Button> : null}
+                        {user.id !== me.data?.id ? <Button variant="secondary" onClick={() => setResetTarget(user)} aria-label={`Send password reset link to ${user.name}`}><KeyRound size={14} /> Send reset link</Button> : null}
                         {user.id !== me.data?.id ? <Button variant={user.isActive ? "secondary" : "primary"} onClick={() => setStatusTarget(user)}>{user.isActive ? "Deactivate" : "Activate"}</Button> : null}
                       </div></td> : null}
                     </tr>
@@ -186,6 +197,20 @@ export default function CompanyUsersPage() {
         danger={!!statusTarget?.isActive}
         onCancel={() => setStatusTarget(null)}
         onConfirm={() => { if (statusTarget) changeStatus.mutate(statusTarget); }}
+      />
+      <ConfirmDialog
+        open={!!resetTarget}
+        title="Send password reset link?"
+        description={
+          resetTarget
+            ? `A single-use password reset link will be sent to ${resetTarget.email}. Any existing unused reset link for this account will stop working.`
+            : ""
+        }
+        confirmLabel={sendResetLink.isPending ? "Sending…" : "Send reset link"}
+        onCancel={() => setResetTarget(null)}
+        onConfirm={() => {
+          if (resetTarget) sendResetLink.mutate(resetTarget.id);
+        }}
       />
     </AppShell>
   );

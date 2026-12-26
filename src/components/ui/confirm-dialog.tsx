@@ -11,6 +11,7 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   danger,
+  pending = false,
   onConfirm,
   onCancel,
 }: {
@@ -20,6 +21,7 @@ export function ConfirmDialog({
   children?: ReactNode;
   confirmLabel: string;
   danger?: boolean;
+  pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -35,8 +37,23 @@ export function ConfirmDialog({
         <p>{description}</p>
         {children ? <div className="confirm-dialog-content">{children}</div> : null}
         <div className="dialog-actions">
-          <Button variant="secondary" type="button" onClick={onCancel}>Cancel</Button>
-          <Button variant={danger ? "danger" : "primary"} type="button" onClick={onConfirm}>{confirmLabel}</Button>
+          <Button
+            variant="secondary"
+            type="button"
+            onClick={onCancel}
+            disabled={pending}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant={danger ? "danger" : "primary"}
+            type="button"
+            onClick={onConfirm}
+            disabled={pending}
+            aria-busy={pending}
+          >
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </div>

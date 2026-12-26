@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getCompanyProfile,
   updateCompanyLogo,
+  updateOwnCompanyProfile,
   updateCompanyProfile,
 } from "../api/account.api";
 import { accountKeys } from "../api/account.query";
@@ -15,12 +16,25 @@ export function useCompanyProfile() {
   });
 }
 
+export function useUpdateOwnCompanyProfile() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: updateOwnCompanyProfile,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["company-me"] });
+    },
+  });
+}
+
 export function useUpdateCompanyProfile() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: updateCompanyProfile,
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: accountKeys.companyProfile });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: accountKeys.companyProfile }),
+        client.invalidateQueries({ queryKey: ["company-me"] }),
+      ]);
     },
   });
 }

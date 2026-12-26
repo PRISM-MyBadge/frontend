@@ -1,16 +1,42 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { toast } from "react-toastify";
 import { AppShell } from "@/components/layout/app-shell";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
-import { PageHeader } from "@/components/ui/primitives";
+import { Button, Field, Input, PageHeader } from "@/components/ui/primitives";
 import { PasswordChangeForm } from "@/features/accounts/components/password-change-form";
+import { useUpdateOwnCompanyProfile } from "@/features/accounts/hooks/use-company-profile";
+import {
+  platformProfileUpdateSchema,
+  type PlatformProfileUpdateInput,
+} from "@/features/accounts/schemas/account.schema";
 import { getCompanyMe } from "@/features/auth/api/auth.api";
+import { Check, Pencil, X } from "lucide-react";
 
 export default function CompanyProfilePage() {
   const [activeTab, setActiveTab] = useState<"account" | "security">("account");
   const me = useQuery({ queryKey: ["company-me"], queryFn: getCompanyMe });
+  const updateProfile = useUpdateOwnCompanyProfile();
+  const [editing, setEditing] = useState(false);
+  const form = useForm<PlatformProfileUpdateInput>({
+    resolver: zodResolver(platformProfileUpdateSchema),
+    defaultValues: { name: "" },
+  });
+  const { reset } = form;
+
+  function startEditing() {
+    if (me.data) reset({ name: me.data.name });
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    if (me.data) reset({ name: me.data.name });
+    setEditing(false);
+  }
 
   return (
     <AppShell realm="company" title={me.data?.name ?? "Company"}>
@@ -49,13 +75,58 @@ export default function CompanyProfilePage() {
           <div className="card-header">
             <div>
               <h2>Account information</h2>
-              <p className="card-subtitle">Your access is managed by your company owner.</p>
+              <p className="card-subtitle">Manage your personal workspace identity.</p>
             </div>
+            {me.data && !editing ? (
+              <Button variant="secondary" onClick={startEditing}>
+                <Pencil size={15} /> Edit profile
+              </Button>
+            ) : null}
           </div>
           {me.isLoading ? (
             <Skeleton rows={3} />
           ) : me.isError ? (
             <ErrorState message={(me.error as Error).message} onRetry={() => void me.refetch()} />
+          ) : me.data && editing ? (
+            <form
+              className="card-body"
+              onSubmit={form.handleSubmit(async ({ name }) => {
+                try {
+                  await updateProfile.mutateAsync(name);
+                  setEditing(false);
+                  toast.success("Profile saved.");
+                } catch (error) {
+                  toast.error((error as Error).message);
+                }
+              })}
+            >
+              <div className="form-grid">
+                <Field label="Name" error={form.formState.errors.name?.message}>
+                  <Input autoComplete="name" {...form.register("name")} />
+                </Field>
+                <Field label="Email address">
+                  <Input value={me.data.email} disabled readOnly />
+                </Field>
+                <Field label="Role">
+                  <Input value={me.data.role} disabled readOnly />
+                </Field>
+                <Field label="Company">
+                  <Input value={me.data.company.name} disabled readOnly />
+                </Field>
+              </div>
+              <div className="form-actions">
+                <Button type="button" variant="secondary" onClick={cancelEditing}>
+                  <X size={15} /> Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={updateProfile.isPending || !form.formState.isDirty}
+                >
+                  <Check size={15} />
+                  {updateProfile.isPending ? "Saving…" : "Save changes"}
+                </Button>
+              </div>
+            </form>
           ) : me.data ? (
             <dl className="profile-details">
               <div><dt>Name</dt><dd>{me.data.name}</dd></div>

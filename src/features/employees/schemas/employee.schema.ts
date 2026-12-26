@@ -4,7 +4,7 @@ export const employeeStatusSchema = z.enum(["ACTIVE","INACTIVE"]);
 export const employeeSchema = z.object({
   id:z.string(),employeeId:z.string(),fullName:z.string(),photoUrl:z.string().nullable(),
   department:z.string(),designation:z.string(),joiningDate:z.string(),status:employeeStatusSchema,
-  createdAt:z.string(),updatedAt:z.string(),
+  createdAt:z.string(),updatedAt:z.string().optional(),
 });
 export const paginatedEmployeesSchema = z.object({
   data:z.array(employeeSchema),

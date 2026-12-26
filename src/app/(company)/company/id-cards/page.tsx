@@ -29,6 +29,7 @@ function IdCardsContent() {
   );
   const [employeeId, setEmployeeId] = useState(params.get("employeeId") ?? "");
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [employeesLoading, setEmployeesLoading] = useState(true);
   const [issueEmployeeId, setIssueEmployeeId] = useState("");
   const createCard = useCreateIdCard();
   const debouncedSearch = useDebouncedValue(search);
@@ -47,6 +48,9 @@ function IdCardsContent() {
       setEmployees(result.data);
     } catch {
       setEmployees([]);
+      toast.error("Employee list could not be loaded for card issuance.");
+    } finally {
+      setEmployeesLoading(false);
     }
   }
   useEffect(() => {
@@ -251,16 +255,19 @@ function IdCardsContent() {
               <select
                 className="field"
                 value={issueEmployeeId}
+                disabled={employeesLoading}
                 onChange={(event) => setIssueEmployeeId(event.target.value)}
               >
-                <option value="">Select employee</option>
-                {employees
+                <option value="">
+                  {employeesLoading ? "Loading employees…" : "Select employee"}
+                </option>
+                {!employeesLoading ? employees
                   .filter((employee) => employee.status === "ACTIVE")
                   .map((employee) => (
                     <option key={employee.id} value={employee.id}>
                       {employee.fullName} - {employee.employeeId}
                     </option>
-                  ))}
+                  )) : null}
               </select>
             </label>
             <button

@@ -39,24 +39,30 @@ export default function VerificationPage() {
   const title =
     kind === "VERIFIED"
       ? "Identity verified"
-      : kind === "EMPLOYEE_INACTIVE"
-        ? "Employee inactive"
-        : kind === "INVALID_ID_CARD"
-          ? "Card no longer valid"
-          : "Invalid verification link";
+      : kind === "COMPANY_SUSPENDED"
+        ? "Company suspended"
+        : kind === "EMPLOYEE_INACTIVE"
+          ? "Employee inactive"
+          : kind === "INVALID_ID_CARD"
+            ? "Card no longer valid"
+            : "Invalid verification link";
 
   const tone =
     kind === "VERIFIED"
       ? "verified"
-      : kind === "EMPLOYEE_INACTIVE"
+      : kind === "COMPANY_SUSPENDED"
         ? "inactive"
-        : "invalid";
+        : kind === "EMPLOYEE_INACTIVE"
+          ? "inactive"
+          : "invalid";
   const statusLabel =
     kind === "VERIFIED"
       ? "ACTIVE"
-      : kind === "EMPLOYEE_INACTIVE"
-        ? "INACTIVE"
-        : "INVALID";
+      : kind === "COMPANY_SUSPENDED"
+        ? "COMPANY SUSPENDED"
+        : kind === "EMPLOYEE_INACTIVE"
+          ? "INACTIVE"
+          : "INVALID";
   const employee = "employee" in result ? result.employee : null;
   const company = "company" in result ? result.company : null;
   const companyLogoUrl = getApiAssetUrl(company?.logoUrl);
@@ -89,8 +95,8 @@ export default function VerificationPage() {
                       : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}${employee.photoUrl}`
                   }
                   alt={`${employee.fullName} ID photo`}
-                  width={106}
-                  height={126}
+                  width={150}
+                  height={150}
                   unoptimized
                 />
               ) : (
@@ -107,26 +113,14 @@ export default function VerificationPage() {
                 </div>
               )}
               <h1>{employee.fullName}</h1>
-              <p className="verification-employee-id">
-                ID {employee.employeeId}
-              </p>
             </div>
           ) : (
             <h1 className="verification-result-title">{title}</h1>
           )}
-          <div className="verification-result">
-            <span className="verification-icon">
-              {kind === "VERIFIED" ? "✓" : "!"}
-            </span>
-            <span>
-              <strong>{title}</strong>
-              <small>{statusLabel} CARD STATUS</small>
-            </span>
-          </div>
+
           {company ? (
             <div className="verification-company">
-              {companyLogoUrl &&
-              failedCompanyLogoUrl !== companyLogoUrl ? (
+              {companyLogoUrl && failedCompanyLogoUrl !== companyLogoUrl ? (
                 <Image
                   src={companyLogoUrl}
                   alt=""
@@ -141,6 +135,21 @@ export default function VerificationPage() {
               <strong>{company.name}</strong>
             </div>
           ) : null}
+
+          <div className="verification-result">
+            <span className="verification-icon">
+              {kind === "VERIFIED" ? "✓" : "!"}
+            </span>
+            <span>
+              <strong>{title}</strong>
+              <small>
+                {kind === "COMPANY_SUSPENDED"
+                  ? "COMPANY STATUS"
+                  : `${statusLabel} CARD STATUS`}
+              </small>
+            </span>
+          </div>
+
           {employee ? (
             <dl className="verification-details">
               <dt>Employee ID</dt>

@@ -1,4 +1,4 @@
-import { apiFetchSchema } from "@/lib/api/client";
+import { apiFetch, apiFetchSchema } from "@/lib/api/client";
 import { employeeSchema, paginatedEmployeesSchema } from "../schemas";
 import type { CreateEmployeeRequest, Employee, PaginatedEmployees, UpdateEmployeeRequest } from "../schemas/employee.interface";
 
@@ -9,6 +9,11 @@ export function getEmployees(query:EmployeeListQuery={}):Promise<PaginatedEmploy
  return apiFetchSchema(`/employees?${params}`,paginatedEmployeesSchema);
 }
 export function getEmployee(id:string){return apiFetchSchema(`/employees/${id}`,employeeSchema)}
-export function createEmployee(payload:CreateEmployeeRequest):Promise<Employee>{return apiFetchSchema("/employees",employeeSchema,{method:"POST",body:JSON.stringify(payload)})}
+export function createEmployee(payload: CreateEmployeeRequest): Promise<Employee> {
+  return apiFetch<Employee>("/employees", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
 export function updateEmployee(id:string,payload:UpdateEmployeeRequest):Promise<Employee>{return apiFetchSchema(`/employees/${id}`,employeeSchema,{method:"PATCH",body:JSON.stringify(payload)})}
 export function changeEmployeeStatus(id:string):Promise<Employee>{return apiFetchSchema(`/employees/${id}/change-status`,employeeSchema,{method:"PATCH"})}

@@ -177,6 +177,8 @@ button {
 .main-column {
   grid-column: 2;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .topbar {
   height: 72px;
@@ -195,8 +197,20 @@ button {
 }
 .content {
   max-width: 1320px;
+  width: 100%;
+  flex: 1;
   margin: 0 auto;
   padding: 32px;
+}
+.content > .ptr {
+  height: auto !important;
+  /* min-height: calc(100vh - 72px); */
+  overflow: visible !important;
+}
+.content .ptr__children {
+  height: auto !important;
+  min-height: inherit;
+  overflow: visible !important;
 }
 .loading-screen {
   min-height: 100vh;
@@ -383,12 +397,19 @@ textarea.field {
 .card-body {
   padding: 16px;
 }
-.metric-grid {
+.metric-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
+.metric-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
 .metric {
   padding: 16px;
   border: 1px solid var(--line);
@@ -927,8 +948,8 @@ textarea.field {
   align-items: center;
 }
 .verification-photo {
-  width: 106px;
-  height: 126px;
+  width: 150px;
+  height: 150px;
   display: grid;
   place-items: center;
   margin: 0 auto 13px;
@@ -1018,7 +1039,7 @@ textarea.field {
 }
 .verification-company span,
 .verification-company img {
-  width: 38px;
+  width: auto;
   height: 38px;
   border-radius: 6px;
   border: 1px solid var(--line);
@@ -1873,13 +1894,16 @@ body {
   color: #728078;
 }
 .workspace-symbol {
-  width: 32px;
+  width: auto;
   height: 32px;
   display: grid;
   place-items: center;
   border-radius: 8px;
   background: #e8f4ed;
   color: #197452;
+}
+.workspace-avatar {
+  border-radius: 8px;
 }
 .workspace-copy {
   display: grid;

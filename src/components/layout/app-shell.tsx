@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
-  Command,
   CreditCard,
   LayoutDashboard,
   LogOut,
@@ -29,6 +28,7 @@ import { getPlatformProfile } from "@/features/accounts/api/account.api";
 import { accountKeys } from "@/features/accounts/api/account.query";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
+import { getApiAssetUrl } from "@/lib/api/assets";
 
 const companyLinks = [
   { label: "Overview", href: "/company/dashboard", icon: LayoutDashboard },
@@ -117,8 +117,11 @@ export function AppShell({
       : platformLinks;
   const activeLink = [...links]
     .sort((a, b) => b.href.length - a.href.length)
-    .find((link) => pathname === link.href || pathname.startsWith(`${link.href}/`));
-  const homeHref = realm === "company" ? "/company/dashboard" : "/platform/dashboard";
+    .find(
+      (link) => pathname === link.href || pathname.startsWith(`${link.href}/`),
+    );
+  const homeHref =
+    realm === "company" ? "/company/dashboard" : "/platform/dashboard";
   const account = realm === "company" ? companyMe.data : platformProfile.data;
   const accountName = account?.name ?? title;
   const accountEmail = account?.email ?? "";
@@ -177,15 +180,22 @@ export function AppShell({
           </button>
         </div>
         <div className="workspace-switcher">
-          <span className="workspace-symbol">
+          <span
+            className="workspace-symbol"
+            aria-label={`${workspaceName} image`}
+          >
             {realm === "company" ? (
-              <Building2 size={16} />
+              <Avatar
+                name={workspaceName}
+                src={getApiAssetUrl(companyMe.data?.company.logoUrl)}
+                size={32}
+                className="workspace-avatar"
+              />
             ) : (
-              <Command size={16} />
+              <Image src="/logo.png" alt="" width={28} height={28} />
             )}
           </span>
           <span className="workspace-copy">
-            <small>WORKSPACE</small>
             <strong>{workspaceName}</strong>
           </span>
         </div>
@@ -218,7 +228,11 @@ export function AppShell({
             onClick={() => setConfirmLogout(true)}
             disabled={logout.isPending}
           >
-            <Avatar name={accountName || initials || "P"} className="avatar" size={36} />
+            <Avatar
+              name={accountName || initials || "P"}
+              className="avatar"
+              size={36}
+            />
             <span className="user-copy">
               <strong>{accountName}</strong>
             </span>
