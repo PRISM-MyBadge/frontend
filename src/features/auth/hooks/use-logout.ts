@@ -8,6 +8,7 @@ import {
   type AuthRealm,
 } from "@/lib/auth/storage";
 import { logout } from "../api/auth.api";
+import { toast } from "react-toastify";
 
 export function useLogout(realm: AuthRealm) {
   const router = useRouter();
@@ -20,6 +21,7 @@ export function useLogout(realm: AuthRealm) {
     onSettled: () => {
       clearAuthTokens(realm);
       void queryClient.clear();
+      toast.success("You have been signed out.");
       router.replace(
         realm === "company" ? "/company/login" : "/platform/login",
       );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -22,12 +23,9 @@ export default function PlatformLoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-aside">
-        <Image
-          src="/logo-text.png"
-          alt="Company login illustration"
-          width={200}
-          height={200}
-        />
+        <Link className="auth-brand" href="/" aria-label="PRISM home">
+          <Image src="/logo-text.png" alt="PRISM" width={200} height={200} priority />
+        </Link>
         <div>
           <h2>Platform oversight, with clear accountability.</h2>
           <p>Review organizations and manage platform access.</p>
@@ -43,11 +41,13 @@ export default function PlatformLoginPage() {
             onSubmit={form.handleSubmit((values) =>
               login.mutate(values, {
                 onSuccess: () => router.replace("/platform/dashboard"),
-                onError: (error) =>
+                onError: (error) => {
+                  form.resetField("password");
                   toast.error(
                     (error as { message?: string })?.message ??
                       "Unable to sign in.",
-                  ),
+                  );
+                },
               }),
             )}
           >
@@ -71,10 +71,11 @@ export default function PlatformLoginPage() {
                 autoComplete="current-password"
               />
             </Field>
-            <Button type="submit" disabled={login.isPending}>
+            <Button type="submit" disabled={login.isPending} loading={login.isPending}>
               {login.isPending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
+          <div className="auth-footer"><Link href="/platform/forgot-password">Forgot your password?</Link></div>
         </div>
       </section>
     </main>

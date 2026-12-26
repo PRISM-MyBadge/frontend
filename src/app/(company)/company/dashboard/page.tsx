@@ -21,6 +21,8 @@ import type {
   IdCardListItem,
 } from "@/types/api";
 import { useAppRefresh } from "@/hooks/use-app-refresh";
+import { Avatar } from "@/components/ui/avatar";
+import { getApiAssetUrl } from "@/lib/api/assets";
 
 export default function CompanyDashboardPage() {
   const router = useRouter();
@@ -99,9 +101,12 @@ export default function CompanyDashboardPage() {
           </div>
         </div>
         <div className="welcome-company">
-          <span className="company-monogram">
-            {me?.company.name?.slice(0, 1) ?? "P"}
-          </span>
+          <Avatar
+            className="company-monogram"
+            name={me?.company.name ?? "Company"}
+            src={getApiAssetUrl(me?.company.logoUrl)}
+            size={48}
+          />
           <div>
             <small>ORGANIZATION</small>
             <strong>{me?.company.name ?? "Company workspace"}</strong>
@@ -130,7 +135,7 @@ export default function CompanyDashboardPage() {
           </Link>
         </div>
       ) : null}
-      <section className="metric-grid" aria-label="Summary">
+      <section className="metric-grid-4" aria-label="Summary">
         <div className="metric">
           <span className="metric-icon">
             <Users size={18} />

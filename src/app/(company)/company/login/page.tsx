@@ -24,12 +24,9 @@ export default function CompanyLoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-aside">
-        <Image
-          src="/logo-text.png"
-          alt="Company login illustration"
-          width={200}
-          height={200}
-        />
+        <Link className="auth-brand" href="/" aria-label="PRISM home">
+          <Image src="/logo-text.png" alt="PRISM" width={200} height={200} priority />
+        </Link>
 
         <div>
           <h2>Issue identity cards with confidence.</h2>
@@ -46,11 +43,13 @@ export default function CompanyLoginPage() {
             onSubmit={form.handleSubmit((values) =>
               login.mutate(values, {
                 onSuccess: () => router.replace("/company/dashboard"),
-                onError: (error) =>
+                onError: (error) => {
+                  form.resetField("password");
                   toast.error(
                     (error as { message?: string })?.message ??
                       "Unable to sign in.",
-                  ),
+                  );
+                },
               }),
             )}
           >
@@ -74,7 +73,7 @@ export default function CompanyLoginPage() {
                 autoComplete="current-password"
               />
             </Field>
-            <Button type="submit" disabled={login.isPending}>
+            <Button type="submit" disabled={login.isPending} loading={login.isPending}>
               {login.isPending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
@@ -82,6 +81,7 @@ export default function CompanyLoginPage() {
             New organization?{" "}
             <Link href="/company/register">Register your company</Link>
           </div>
+          <div className="auth-footer"><Link href="/company/forgot-password">Forgot your password?</Link></div>
         </div>
       </section>
     </main>

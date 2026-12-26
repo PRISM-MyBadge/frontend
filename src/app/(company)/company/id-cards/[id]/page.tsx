@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button, PageHeader, StatusBadge } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { apiFetch } from "@/lib/api/client";
 import type {
   IdCardDetail,
@@ -13,6 +14,7 @@ import type {
   QrCodeResponse,
 } from "@/types/api";
 import { useAppRefresh } from "@/hooks/use-app-refresh";
+import { toast } from "react-toastify";
 
 export default function IdCardDetailPage() {
   const params = useParams<{ id: string }>();
@@ -20,7 +22,8 @@ export default function IdCardDetailPage() {
   const [history, setHistory] = useState<IdCardHistoryEntry[]>([]);
   const [qr, setQr] = useState<QrCodeResponse | null>(null);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState<
     "revoke" | "reissue" | "reactivate" | null
   >(null);
@@ -41,6 +44,8 @@ export default function IdCardDetailPage() {
         (err as { message?: string })?.message ??
           "ID card could not be loaded.",
       );
+    } finally {
+      setLoading(false);
     }
   }, [params.id]);
   useAppRefresh(load);
@@ -53,7 +58,7 @@ export default function IdCardDetailPage() {
   async function action() {
     if (!confirm) return;
     setError("");
-    setSuccess("");
+    setPending(true);
     try {
       let updated: IdCardDetail;
       if (confirm === "revoke")
@@ -68,7 +73,7 @@ export default function IdCardDetailPage() {
         );
       setCard((current) => (current ? { ...current, ...updated } : updated));
       setConfirm(null);
-      setSuccess(
+      toast.success(
         confirm === "reissue"
           ? "Replacement card created."
           : confirm === "revoke"
@@ -77,11 +82,13 @@ export default function IdCardDetailPage() {
       );
       await load();
     } catch (err) {
-      setError(
+      toast.error(
         (err as { message?: string })?.message ??
           "The operation could not be completed.",
       );
       setConfirm(null);
+    } finally {
+      setPending(false);
     }
   }
   function download() {
@@ -110,8 +117,9 @@ export default function IdCardDetailPage() {
           ) : undefined
         }
       />
-      {error ? <div className="alert alert-error">{error}</div> : null}
-      {success ? <div className="alert alert-success">{success}</div> : null}
+      {error && card ? <div className="alert alert-error">{error}</div> : null}
+      {loading && !card ? <section className="card"><Skeleton rows={5} /></section> : null}
+      {!loading && error && !card ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       {card ? (
         <div style={{ display: "grid", gap: 16 }}>
           <section className="card">
@@ -288,6 +296,9 @@ export default function IdCardDetailPage() {
               : "The card will no longer return a valid identity result."
         }
         confirmLabel={
+          pending
+            ? "Working…"
+            :
           confirm === "revoke"
             ? "Revoke"
             : confirm === "reissue"
@@ -295,6 +306,7 @@ export default function IdCardDetailPage() {
               : "Reactivate"
         }
         danger={confirm === "revoke"}
+        pending={pending}
         onCancel={() => setConfirm(null)}
         onConfirm={action}
       />

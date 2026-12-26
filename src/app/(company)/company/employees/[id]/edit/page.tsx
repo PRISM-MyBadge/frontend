@@ -4,9 +4,11 @@ import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button, Field, Input, PageHeader } from "@/components/ui/primitives";
+import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { apiFetch } from "@/lib/api/client";
 import type { EmployeeDetail } from "@/types/api";
 import { useAppRefresh } from "@/hooks/use-app-refresh";
+import { toast } from "react-toastify";
 
 export default function EditEmployeePage() {
   const params = useParams<{ id: string }>();
@@ -18,7 +20,8 @@ export default function EditEmployeePage() {
     joiningDate: "",
   });
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const load = useCallback(async () => {
     try {
       const employee = await apiFetch<EmployeeDetail>(
@@ -35,6 +38,8 @@ export default function EditEmployeePage() {
         (err as { message?: string })?.message ??
           "Employee could not be loaded.",
       );
+    } finally {
+      setLoading(false);
     }
   }, [params.id]);
   useEffect(() => {
@@ -47,20 +52,21 @@ export default function EditEmployeePage() {
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setLoading(true);
+    setSaving(true);
     setError("");
     try {
       await apiFetch(`/employees/${params.id}`, {
         method: "PATCH",
         body: JSON.stringify(form),
       });
+      toast.success("Employee details saved.");
       router.push(`/company/employees/${params.id}`);
     } catch (err) {
-      setError(
+      toast.error(
         (err as { message?: string })?.message ?? "Changes could not be saved.",
       );
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   }
   return (
@@ -70,7 +76,9 @@ export default function EditEmployeePage() {
         title="Edit employee"
         description="Update the employee's organization information."
       />
-      {error ? <div className="alert alert-error">{error}</div> : null}
+      {loading ? <section className="card"><Skeleton rows={5} /></section> : null}
+      {!loading && error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+      {!loading && !error ? (
       <section className="card">
         <form className="card-body" onSubmit={submit}>
           <div className="form-grid">
@@ -113,12 +121,13 @@ export default function EditEmployeePage() {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? "Saving..." : "Save changes"}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save changes"}
             </Button>
           </div>
         </form>
       </section>
+      ) : null}
     </AppShell>
   );
 }

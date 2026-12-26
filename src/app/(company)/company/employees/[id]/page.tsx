@@ -6,9 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button, PageHeader, StatusBadge } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { apiFetch } from "@/lib/api/client";
 import type { EmployeeDetail, EmployeeIdCardSummary } from "@/types/api";
 import { useAppRefresh } from "@/hooks/use-app-refresh";
+import { Avatar } from "@/components/ui/avatar";
+import { getApiAssetUrl } from "@/lib/api/assets";
+import { toast } from "react-toastify";
 
 export default function EmployeeDetailPage() {
   const params = useParams<{ id: string }>();
@@ -16,7 +20,9 @@ export default function EmployeeDetailPage() {
   const [employee, setEmployee] = useState<EmployeeDetail | null>(null);
   const [cards, setCards] = useState<EmployeeIdCardSummary[]>([]);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
 
@@ -33,6 +39,8 @@ export default function EmployeeDetailPage() {
         (err as { message?: string })?.message ??
           "Employee could not be loaded.",
       );
+    } finally {
+      setLoading(false);
     }
   }, [params.id]);
   useAppRefresh(load);
@@ -44,26 +52,28 @@ export default function EmployeeDetailPage() {
   }, [load]);
 
   async function changeStatus() {
-    setConfirmStatus(false);
     setError("");
-    setSuccess("");
+    setPending(true);
     try {
       await apiFetch<EmployeeDetail>(`/employees/${params.id}/change-status`, {
         method: "PATCH",
       });
-      setSuccess("Employee status updated.");
+      setConfirmStatus(false);
+      toast.success("Employee status updated.");
       await load();
     } catch (err) {
-      setError(
+      toast.error(
         (err as { message?: string })?.message ??
           "Status could not be updated.",
       );
+    } finally {
+      setPending(false);
     }
   }
   async function uploadPhoto() {
     if (!photo) return;
     setError("");
-    setSuccess("");
+    setUploading(true);
     const form = new FormData();
     form.append("photo", photo);
     try {
@@ -72,13 +82,15 @@ export default function EmployeeDetailPage() {
         body: form,
       });
       setPhoto(null);
-      setSuccess("Photo updated.");
+      toast.success("Employee photo updated.");
       await load();
     } catch (err) {
-      setError(
+      toast.error(
         (err as { message?: string })?.message ??
           "Photo could not be uploaded.",
       );
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -101,8 +113,13 @@ export default function EmployeeDetailPage() {
           </Link>
         }
       />
-      {error ? <div className="alert alert-error">{error}</div> : null}
-      {success ? <div className="alert alert-success">{success}</div> : null}
+      {error && employee ? <div className="alert alert-error">{error}</div> : null}
+      {loading && !employee ? (
+        <section className="card"><Skeleton rows={5} /></section>
+      ) : null}
+      {!loading && error && !employee ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : null}
       {employee ? (
         <div style={{ display: "grid", gap: 16 }}>
           <section className="card">
@@ -145,40 +162,25 @@ export default function EmployeeDetailPage() {
               className="card-body"
               style={{ display: "flex", alignItems: "center", gap: 16 }}
             >
-              {employee.photoUrl ? (
-                <img
-                  src={
-                    employee.photoUrl.startsWith("http")
-                      ? employee.photoUrl
-                      : `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000"}${employee.photoUrl}`
-                  }
-                  alt=""
-                  style={{
-                    width: 80,
-                    height: 80,
-                    objectFit: "cover",
-                    borderRadius: 8,
-                  }}
-                />
-              ) : (
-                <div className="empty-mark">
-                  {employee.fullName.slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <Avatar
+                name={employee.fullName}
+                src={getApiAssetUrl(employee.photoUrl)}
+                size={80}
+                onPhotoSelected={setPhoto}
+                uploadLabel={`Choose photo for ${employee.fullName}`}
+              />
               <div>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-                />
+                <p className="field-hint">
+                  {photo ? photo.name : "JPG, PNG, or WebP"}
+                </p>
                 <div style={{ marginTop: 8 }}>
                   <Button
                     variant="secondary"
                     type="button"
-                    disabled={!photo}
+                    disabled={!photo || uploading}
                     onClick={uploadPhoto}
                   >
-                    Upload photo
+                    {uploading ? "Uploading…" : "Upload photo"}
                   </Button>
                 </div>
               </div>
@@ -286,6 +288,7 @@ export default function EmployeeDetailPage() {
                 variant={employee.status === "ACTIVE" ? "danger" : "primary"}
                 type="button"
                 onClick={() => setConfirmStatus(true)}
+                disabled={pending}
               >
                 {employee.status === "ACTIVE" ? "Deactivate" : "Activate"}
               </Button>
@@ -297,8 +300,15 @@ export default function EmployeeDetailPage() {
         open={confirmStatus}
         title={`${employee?.status === "ACTIVE" ? "Deactivate" : "Activate"} employee?`}
         description="Employee and ID card statuses are independent. This action changes only the employee record."
-        confirmLabel={employee?.status === "ACTIVE" ? "Deactivate" : "Activate"}
+        confirmLabel={
+          pending
+            ? "Updating…"
+            : employee?.status === "ACTIVE"
+              ? "Deactivate"
+              : "Activate"
+        }
         danger={employee?.status === "ACTIVE"}
+        pending={pending}
         onCancel={() => setConfirmStatus(false)}
         onConfirm={changeStatus}
       />

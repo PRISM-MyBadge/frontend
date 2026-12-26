@@ -8,9 +8,14 @@ import {
 } from "@/lib/auth/storage";
 import type { z } from "zod";
 
-export interface ApiError {
+export class ApiError extends Error {
   statusCode: number;
-  message: string;
+
+  constructor(statusCode: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.statusCode = statusCode;
+  }
 }
 
 const refreshPromises: Partial<Record<AuthRealm, Promise<boolean>>> = {};
@@ -55,21 +60,22 @@ export async function apiFetch<T>(
         headers,
       });
     } else {
-      throw {
-        statusCode: 401,
-        message:
-          (await response.json().catch(() => null))?.message ??
+      throw new ApiError(
+        401,
+        (await response.json().catch(() => null))?.message ??
           "Unauthorized. Please log in again.",
-      } as ApiError;
+      );
     }
   }
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw {
-      statusCode: response.status,
-      message: payload?.message ?? "The request could not be completed.",
-    } as ApiError;
+    throw new ApiError(
+      response.status,
+      Array.isArray(payload?.message)
+        ? payload.message.join(", ")
+        : (payload?.message ?? "The request could not be completed."),
+    );
   }
 
   return (payload?.data ?? payload) as T;
@@ -84,10 +90,10 @@ export async function apiFetchSchema<TSchema extends z.ZodType>(
   const data = await apiFetch<unknown>(path, options, realm);
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
-    throw {
-      statusCode: 422,
-      message: "The server returned an unexpected response. Please try again.",
-    } as ApiError;
+    throw new ApiError(
+      422,
+      "The server returned an unexpected response. Please try again.",
+    );
   }
   return parsed.data;
 }

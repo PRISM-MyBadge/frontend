@@ -4,6 +4,7 @@ const employee=z.object({employeeId:z.string(),fullName:z.string(),photoUrl:z.st
 export const verificationSchema=z.union([
  z.object({result:z.literal("INVALID_ID")}),
  z.object({result:z.literal("INVALID_ID_CARD"),company}),
+ z.object({result:z.literal("COMPANY_SUSPENDED"),company}),
  z.object({result:z.literal("EMPLOYEE_INACTIVE"),company,employee,card:z.object({issueDate:z.string()})}),
  z.object({result:z.literal("VERIFIED"),company,employee,card:z.object({issueDate:z.string()})}),
 ]);

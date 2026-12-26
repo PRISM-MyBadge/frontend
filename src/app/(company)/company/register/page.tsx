@@ -1,52 +1,65 @@
 "use client";
 
-import Link from "next/link";
-import { FormEvent, useState } from "react";
-import { Button, Field, Input } from "@/components/ui/primitives";
-import { apiFetch } from "@/lib/api/client";
 import Image from "next/image";
+import Link from "next/link";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { Button, Field, Input } from "@/components/ui/primitives";
+import {
+  companyRegistrationSchema,
+  type CompanyRegistrationInput,
+} from "@/features/companies/schemas/registration.schema";
+import { apiFetch } from "@/lib/api/client";
+import { toast } from "react-toastify";
+
+const emptyRegistration: CompanyRegistrationInput = {
+  name: "",
+  email: "",
+  contact: "",
+  website: "",
+  slug: "",
+  ownerName: "",
+  ownerEmail: "",
+  ownerPassword: "",
+};
 
 export default function CompanyRegisterPage() {
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    contact: "",
-    website: "",
-    slug: "",
-    ownerName: "",
-    ownerEmail: "",
-    ownerPassword: "",
-  });
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const form = useForm<CompanyRegistrationInput>({
+    resolver: zodResolver(companyRegistrationSchema),
+    defaultValues: emptyRegistration,
+  });
 
-  function update(key: keyof typeof form, value: string) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit(values: CompanyRegistrationInput) {
     setLoading(true);
     setError("");
-    setSuccess("");
     try {
       await apiFetch(
         "/companies/register",
         {
           method: "POST",
           body: JSON.stringify({
-            ...form,
-            website: form.website || undefined,
+            ...values,
+            website: values.website || undefined,
           }),
         },
         "company",
       );
-      setSuccess(
-        "Registration submitted. Your company is awaiting platform review.",
-      );
+      form.reset(emptyRegistration);
+      setSuccess(true);
+      toast.success("Company registration submitted.");
     } catch (err) {
       setError(
+        err instanceof Error
+          ? err.message
+          : "Registration could not be completed.",
+      );
+      toast.error(
         err instanceof Error
           ? err.message
           : "Registration could not be completed.",
@@ -57,108 +70,210 @@ export default function CompanyRegisterPage() {
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page registration-page">
       <section className="auth-aside">
-        <Image
-          src="/logo-text.png"
-          alt="Company login illustration"
-          width={200}
-          height={200}
-        />
+        <Link className="auth-brand" href="/" aria-label="PRISM home">
+          <Image
+            src="/logo-text.png"
+            alt="PRISM"
+            width={200}
+            height={200}
+            priority
+          />
+        </Link>
         <div>
-          <h2>Bring every identity record into one place.</h2>
-          <p>Register your organization for platform review.</p>
+          <h2>Bring trusted identity verification to your organization.</h2>
+          <p>
+            Tell us about your company. Our team will review your registration
+            and attempt to email the account owner with an update.
+          </p>
         </div>
       </section>
-      <section className="auth-main">
-        <div className="auth-card" style={{ width: "min(560px, 100%)" }}>
+      <section className="auth-main registration-main">
+        <div className="auth-card registration-card">
           <p className="eyebrow">Company registration</p>
           <h1>Register an organization</h1>
-          {error ? <div className="alert alert-error">{error}</div> : null}
-          {success ? (
-            <div className="alert alert-success">{success}</div>
-          ) : null}
-          <form className="auth-form" onSubmit={submit}>
-            <div className="form-grid">
-              <Field label="Company name">
-                <Input
-                  value={form.name}
-                  onChange={(e) => update("name", e.target.value)}
-                  required
-                  minLength={2}
-                />
-              </Field>
-              <Field label="Company email">
-                <Input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => update("email", e.target.value)}
-                  required
-                />
-              </Field>
-              <Field label="Contact number">
-                <Input
-                  value={form.contact}
-                  onChange={(e) => update("contact", e.target.value)}
-                  required
-                  minLength={7}
-                />
-              </Field>
-              <Field label="Website" hint="Optional">
-                <Input
-                  type="url"
-                  value={form.website}
-                  onChange={(e) => update("website", e.target.value)}
-                  placeholder="https://"
-                />
-              </Field>
-              <Field
-                label="Organization slug"
-                hint="Lowercase letters, numbers and hyphens"
-              >
-                <Input
-                  value={form.slug}
-                  onChange={(e) => update("slug", e.target.value)}
-                  required
-                  pattern="[a-z0-9-]+"
-                  minLength={3}
-                />
-              </Field>
-              <Field label="Owner name">
-                <Input
-                  value={form.ownerName}
-                  onChange={(e) => update("ownerName", e.target.value)}
-                  required
-                  minLength={2}
-                />
-              </Field>
-              <Field label="Owner email">
-                <Input
-                  type="email"
-                  value={form.ownerEmail}
-                  onChange={(e) => update("ownerEmail", e.target.value)}
-                  required
-                />
-              </Field>
-              <Field label="Owner password">
-                <Input
-                  type="password"
-                  value={form.ownerPassword}
-                  onChange={(e) => update("ownerPassword", e.target.value)}
-                  required
-                  minLength={8}
-                />
-              </Field>
+          {error ? (
+            <div className="alert alert-error" role="alert">
+              {error}
             </div>
-            <Button type="submit" disabled={loading}>
-              {loading ? "Submitting..." : "Submit registration"}
-            </Button>
-          </form>
+          ) : null}
+          {!success ? (
+            <>
+              <p className="registration-intro">
+                Complete your company and owner details to request a workspace.
+              </p>
+              <form className="auth-form" onSubmit={form.handleSubmit(submit)}>
+                <section
+                  className="registration-form-section"
+                  aria-labelledby="organization-details"
+                >
+                  <h2 id="organization-details">Organization details</h2>
+                  <div className="form-grid">
+                    <Field
+                      label="Company name"
+                      error={form.formState.errors.name?.message}
+                    >
+                      <Input
+                        autoComplete="organization"
+                        {...form.register("name")}
+                      />
+                    </Field>
+                    <Field
+                      label="Company email"
+                      error={form.formState.errors.email?.message}
+                    >
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        {...form.register("email")}
+                      />
+                    </Field>
+                    <Field
+                      label="Contact number"
+                      error={form.formState.errors.contact?.message}
+                    >
+                      <Input
+                        type="tel"
+                        autoComplete="tel"
+                        {...form.register("contact")}
+                      />
+                    </Field>
+                    <Field
+                      label="Website"
+                      hint="Optional"
+                      error={form.formState.errors.website?.message}
+                    >
+                      <Input
+                        type="url"
+                        placeholder="https://example.com"
+                        {...form.register("website")}
+                      />
+                    </Field>
+                    <Field
+                      label="Workspace slug"
+                      hint="Used in your organization workspace URL."
+                      error={form.formState.errors.slug?.message}
+                    >
+                      <div className="slug-input">
+                        <span>prism/</span>
+                        <Input
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          {...form.register("slug")}
+                        />
+                      </div>
+                    </Field>
+                  </div>
+                </section>
+                <section
+                  className="registration-form-section"
+                  aria-labelledby="owner-details"
+                >
+                  <h2 id="owner-details">Account owner</h2>
+                  <div className="form-grid">
+                    <Field
+                      label="Owner name"
+                      error={form.formState.errors.ownerName?.message}
+                    >
+                      <Input
+                        autoComplete="name"
+                        {...form.register("ownerName")}
+                      />
+                    </Field>
+                    <Field
+                      label="Owner email"
+                      error={form.formState.errors.ownerEmail?.message}
+                    >
+                      <Input
+                        type="email"
+                        autoComplete="username"
+                        {...form.register("ownerEmail")}
+                      />
+                    </Field>
+                    <Field
+                      label="Owner password"
+                      hint="Use at least 8 characters."
+                      error={form.formState.errors.ownerPassword?.message}
+                    >
+                      <span className="password-control">
+                        <Input
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          {...form.register("ownerPassword")}
+                        />
+                        <button
+                          className="password-toggle"
+                          type="button"
+                          aria-label={
+                            showPassword
+                              ? "Hide owner password"
+                              : "Show owner password"
+                          }
+                          onClick={() => setShowPassword((value) => !value)}
+                        >
+                          {showPassword ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </span>
+                    </Field>
+                  </div>
+                </section>
+                <p className="registration-privacy">
+                  Your information is used to review and set up your company
+                  account.
+                </p>
+                <Button
+                  className="registration-submit"
+                  type="submit"
+                  disabled={loading}
+                  loading={loading}
+                >
+                  {loading ? "Submitting registration…" : "Submit for review"}
+                </Button>
+              </form>
+            </>
+          ) : null}
           <div className="auth-footer">
             Already registered? <Link href="/company/login">Sign in</Link>
           </div>
         </div>
       </section>
+      {success ? (
+        <div className="dialog-backdrop" role="presentation">
+          <section
+            className="dialog registration-confirmation-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="registration-confirmation-title"
+            aria-describedby="registration-confirmation-description"
+          >
+            <span className="registration-success-mark" aria-hidden="true">✓</span>
+            <p className="eyebrow">Company registration</p>
+            <h2 id="registration-confirmation-title">Registration received</h2>
+            <p id="registration-confirmation-description">
+              Your company information has been submitted for review. We’ll
+              attempt to email the account owner when there is an update;
+              contact PRISM support if no message arrives.
+            </p>
+            <div className="registration-success-actions">
+              <Link className="btn btn-primary" href="/">Back to PRISM home</Link>
+              <Link className="btn btn-secondary" href="/company/login">Company sign in</Link>
+            </div>
+            <button
+              className="registration-again"
+              type="button"
+              onClick={() => setSuccess(false)}
+            >
+              Register another organization
+            </button>
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }
