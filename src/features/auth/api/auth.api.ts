@@ -1,5 +1,6 @@
-import { apiFetchSchema } from "@/lib/api/client";
+import { apiFetch, apiFetchSchema } from "@/lib/api/client";
 import type { AuthRealm } from "@/lib/auth/storage";
+import type { CompanyMe } from "@/types/api";
 import { authTokensSchema, type LoginRequest } from "../schemas/auth.schema";
 import { z } from "zod";
 
@@ -15,4 +16,8 @@ export function logout(realm: AuthRealm, refreshToken: string) {
     method: "POST",
     body: JSON.stringify({ refreshToken }),
   }, realm).catch(() => undefined);
+}
+
+export function getCompanyMe() {
+  return apiFetch<CompanyMe>("/auth/company/me", {}, "company");
 }

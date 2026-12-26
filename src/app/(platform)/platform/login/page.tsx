@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -75,6 +76,7 @@ export default function PlatformLoginPage() {
               {login.isPending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
+          <div className="auth-footer"><Link href="/platform/forgot-password">Forgot your password?</Link></div>
         </div>
       </section>
     </main>

@@ -6,6 +6,9 @@ export const routes = {
     dashboard: "/platform/dashboard",
     companies: "/platform/companies",
     company: (companyId: string) => `/platform/companies/${companyId}`,
+    profile: "/platform/profile",
+    forgotPassword: "/platform/forgot-password",
+    resetPassword: "/platform/reset-password",
   },
 
   company: {
@@ -19,6 +22,11 @@ export const routes = {
       `/company/employees/${employeeId}/edit`,
     idCards: "/company/id-cards",
     idCard: (idCardId: string) => `/company/id-cards/${idCardId}`,
+    users: "/company/users",
+    settings: "/company/settings",
+    profile: "/company/profile",
+    forgotPassword: "/company/forgot-password",
+    resetPassword: "/company/reset-password",
   },
 
   public: {

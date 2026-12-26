@@ -82,6 +82,7 @@ export default function CompanyLoginPage() {
             New organization?{" "}
             <Link href="/company/register">Register your company</Link>
           </div>
+          <div className="auth-footer"><Link href="/company/forgot-password">Forgot your password?</Link></div>
         </div>
       </section>
     </main>

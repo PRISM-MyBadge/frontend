@@ -14,6 +14,9 @@ import {
   Menu,
   Users,
   X,
+  Settings,
+  UserCircle,
+  UserCog,
 } from "lucide-react";
 import { getAccessToken } from "@/lib/auth/storage";
 import type { AuthRealm } from "@/lib/auth/storage";
@@ -21,16 +24,22 @@ import { useLogout } from "@/features/auth/hooks/use-logout";
 import { dispatchAppRefresh } from "@/hooks/use-app-refresh";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import Image from "next/image";
+import { useQuery } from "@tanstack/react-query";
+import { getCompanyMe } from "@/features/auth/api/auth.api";
 
 const companyLinks = [
   { label: "Overview", href: "/company/dashboard", icon: LayoutDashboard },
   { label: "Employees", href: "/company/employees", icon: Users },
   { label: "ID cards", href: "/company/id-cards", icon: CreditCard },
+  { label: "User management", href: "/company/users", icon: UserCog, ownersOnly: true },
+  { label: "Company settings", href: "/company/settings", icon: Settings },
+  { label: "My profile", href: "/company/profile", icon: UserCircle },
 ];
 
 const platformLinks = [
   { label: "Overview", href: "/platform/dashboard", icon: LayoutDashboard },
   { label: "Companies", href: "/platform/dashboard", icon: Building2 },
+  { label: "Platform profile", href: "/platform/profile", icon: UserCircle },
 ];
 
 export function AppShell({
@@ -48,6 +57,12 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const queryClient = useQueryClient();
   const logout = useLogout(realm);
+  const companyMe = useQuery({
+    queryKey: ["company-me"],
+    queryFn: getCompanyMe,
+    enabled: realm === "company",
+    staleTime: 60_000,
+  });
 
   async function refreshApp() {
     const appRefreshTasks = dispatchAppRefresh();
@@ -68,7 +83,9 @@ export function AppShell({
     return () => window.clearTimeout(timer);
   }, [realm, router]);
 
-  const links = realm === "company" ? companyLinks : platformLinks;
+  const links = realm === "company"
+    ? companyLinks.filter((link) => !("ownersOnly" in link) || companyMe.data?.role === "OWNER")
+    : platformLinks;
   const initials = title
     .split(/\s+/)
     .slice(0, 2)
